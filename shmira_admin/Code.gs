@@ -1,13 +1,12 @@
 // לוח שמירות גורדון - צד השרת (Google Apps Script, רץ בחשבון של אסיף)
-// הדף: shmira.html בלוח גורדון. כל מי שנכנס עם ת"ז רואה את הלוח; עריכה רק לאסיף ולחסן.
+// הדף: shmira.html בלוח גורדון. כל מי שנכנס עם ת"ז רואה את הלוח; סידור - צוות ההנהלה ורכז הביטחון (חסן).
 //
 // קריאה: GET (JSONP) מחזיר את הלוח השמור ומספר גרסה.
 // כתיבה: POST עם הלוח המלא + מפתח העריכה. המפתח נוצר ב-setup ונשלח למייל של אסיף בלבד;
-//        אסיף מעביר את הקישור לחסן. בלי המפתח אי אפשר לשנות דבר.
+//        אסיף מעביר את הקישור לחסן ולצוות ההנהלה. בלי המפתח אי אפשר לשנות דבר.
 // אין כאן תעודות זהות - רק שמות, מקומות ושעות.
 
 var PAGE_URL = "https://asifbenish-tech.github.io/gordon-timetable/shmira.html";
-var EDITORS = {"חסן": 1, "אסיף": 1};
 
 function ensure_() {
   var p = PropertiesService.getScriptProperties();
@@ -27,7 +26,7 @@ function setup() {
   var p = ensure_();
   var link = PAGE_URL + "?skey=" + p.getProperty("EDIT_KEY");
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "לוח שמירות גורדון - קישור עריכה",
-    "קישור העריכה של לוח השמירות (לאסיף ולחסן בלבד):\n" + link +
+    "קישור העריכה של לוח השמירות (לצוות ההנהלה ולחסן בלבד):\n" + link +
     "\n\nפותחים אותו פעם אחת בכל מחשב/טלפון שממנו עורכים, ונכנסים עם תעודת הזהות." +
     "\nאחרי זה מופיע הכפתור \"עריכת הלוח\". לא להעביר את הקישור למי שלא אמור לערוך.\n\n" +
     "הגיליון (גיבוי והיסטוריית שינויים): " + SpreadsheetApp.openById(p.getProperty("SHEET_ID")).getUrl());
@@ -59,8 +58,7 @@ function read_() {
 function write_(r) {
   var key = PropertiesService.getScriptProperties().getProperty("EDIT_KEY");
   if (!key || !r || String(r.key || "") !== key) return {ok: false, error: "אין הרשאת עריכה במכשיר הזה (קישור העריכה חסר או הוחלף)."};
-  var name = clean_(r.name);
-  if (!EDITORS[name]) return {ok: false, error: "רק אסיף וחסן רשאים לערוך את הלוח."};
+  var name = clean_(r.name) || "?";   // מי שמר - לרישום בהיסטוריה. ההרשאה עצמה = מפתח העריכה.
   var board = tidy_(r.board);
   if (!board) return {ok: false, error: "מבנה הלוח לא תקין."};
   var json = JSON.stringify(board);

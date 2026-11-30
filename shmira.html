@@ -114,7 +114,49 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .cands .prow .why{color:var(--muted);font-size:.75rem}
 .addrow{display:flex;gap:.4rem;margin-top:.6rem}.addrow input{flex:1;min-width:0}
 .dfoot{display:flex;gap:.5rem;margin-top:1rem}
+.daychips{display:grid;grid-template-columns:repeat(6,1fr);gap:.3rem;margin-top:.8rem;position:sticky;top:var(--hh,6.5rem);z-index:4;background:var(--bg);padding:.3rem 0}
+.daychips button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:.6rem;padding:.4rem 0;font:600 .9rem Heebo;cursor:pointer;line-height:1.15}
+.daychips button small{display:block;font-size:.65rem;font-weight:500;color:var(--muted)}
+.daychips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.daychips button[aria-pressed="true"] small{color:var(--accent-ink)}
+.mlist{margin-top:.5rem}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:.6rem;align-items:center;padding:.45rem 0;border-top:1px solid var(--line)}
+.mrow:first-child{border-top:none}
+.mz{font-size:.92rem}
+.mc{border-radius:.55rem;padding:.4rem .6rem;min-height:2.6rem;display:flex;flex-direction:column;justify-content:center;font-size:.95rem}
+.mc.ed{border:1px dashed var(--line);cursor:pointer}
+.mc.mine{background:var(--mine);box-shadow:inset 0 0 0 2px var(--mine-b)}
+.mc.miss{background:var(--warn-bg);border-color:transparent}
+.mc.miss .need{color:var(--warn);font-size:.8rem}
+.mc.dim{opacity:.45}
+.mc .p{display:block}.mc .p.me{font-weight:700}.mc .p.away{color:var(--warn)}
+.mtxt{display:none}
 @media (max-width:900px){ .asg{grid-template-columns:1fr} .panel{position:static;max-height:15rem;order:-1} }
+@media (max-width:700px){
+  .panel,.selbar{display:none!important}
+  .deft.stack thead{display:none}
+  .deft.stack,.deft.stack tbody{display:block}
+  .deft.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem;border:1px solid var(--line);border-radius:.7rem;padding:.7rem;margin-bottom:.7rem}
+  .deft.stack td{border:none;padding:0;text-align:start}
+  .deft.stack td.full{grid-column:1/-1}
+  .deft.stack td[data-l]::before{content:attr(data-l);display:block;font-size:.75rem;color:var(--muted);margin-bottom:.15rem}
+  .deft.stack input[type=time],.deft.stack select,.deft.stack input[type=text]{width:100%}
+  .deft.stack .days{display:flex;flex-wrap:wrap;justify-content:space-between}
+  .deft.stack .days::before{width:100%}
+  .deft.stack .days label{font-size:.85rem;gap:.15rem}
+  .deft.stack .days label input{width:1.5rem;height:1.5rem}
+  .deft.stack .ic.del{width:100%;padding:.4rem}
+  .mtxt{display:inline}
+  .deft.stack .ic{padding:.3rem .8rem;font-size:1rem}
+  nav button,.btn{padding:.45rem .9rem}
+  #bar{padding:.55rem .8rem}
+  #bar .btn{flex:1}
+  #bar .msg{flex-basis:100%}
+  .stat span{font-size:.8rem;padding:.25rem .55rem}
+  dialog{padding:1rem;width:96vw}
+  .cands{max-height:48vh}
+  .cands .prow{padding:.55rem .5rem;font-size:1rem}
+}
 @media (max-width:600px){ header{padding:.7rem .8rem .6rem} main{padding:.6rem .8rem 4rem} h1{font-size:1.25rem}
   .dayrow{grid-template-columns:4.2rem 1fr} }
 @media print{ header nav,#who,#bar,.noprint{display:none!important} header{position:static} .card{break-inside:avoid;border:none;padding:0}
@@ -122,6 +164,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
+<script src="shmira_cfg.js"></script>
 <header>
   <div class="top"><h1>🛡️ לוח שמירות</h1><span class="sub" id="ttl"></span><span id="who"></span></div>
   <nav id="nav"></nav>
@@ -133,62 +176,21 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <script>
 "use strict";
 // ================= הגדרות =================
-// USERS_API: אותו שרת משתמשים של לוח המערכות (שינויים חיים ברשימת הנכנסים).
-// DUTY_API: כתובת ה-Web App של shmira_admin/Code.gs. ריק = הלוח מוצג מהנתונים המוטבעים,
-//           והסידור נשמר רק במכשיר של העורך (מצב ניסיון).
-const USERS_API="https://script.google.com/macros/s/AKfycbwJyZr8roh7yF0P32iXu2MgMoz95K62urGr_BAVOeAsWhMjqP-J3JQP87XKZanTpxNI/exec";
-const DUTY_API="";
-const EDITORS=["חסן","אסיף"];           // מי רשאי לסדר את הלוח (לפי שם המשתמש ברשימת הנכנסים)
+// USERS_API, DUTY_API, LABEL - ב-shmira_cfg.js (משותף לכרטיס בפורטל הצוות).
+const {USERS_API,DUTY_API,LABEL}=window.SHMIRA_CFG;
+// מי נכנס ל"סידור הלוח": צוות ההנהלה (תפקיד admin ברשימת הנכנסים / בעמוד המשתמשים) + רכז הביטחון.
+const EDIT_ROLES=["admin"], EDIT_NAMES=["חסן"];
 const DAYS=["ראשון","שני","שלישי","רביעי","חמישי","שישי"];
 // שם כפי שנכתב באקסל / הוקלד ידנית -> שם איש הצוות במערכת (כמו במערכת השעות וברשימת הנכנסים)
 const ALIAS={"אורנה לוי":"אורנה","אלי מור":"אלי","עדי אבן טוב":"עדי שם טוב","גלית ז":"גלית זינגר","גלית ב":"גלית",
   "גלית בצלאל":"גלית","נועה חמו":"נועה","הילית שטרן":"הילית","סימה דוד":"סימה","הדר קורצויל":"הדר","חגית אבידן":"חגית",
   "שחר ש":"שחר","שחר שלייסר":"שחר","ליאור שפירא":"לי-אור","ליאור":"לי-אור","נעמי קציר":"נעמי","טלי ברינברג":"טלי",
   "מירי קריימר":"מירי","מירי קרימר":"מירי","דניאל צאל":"דניאל","חסאן":"חסן","שיר אופיר":"שיר"};
-// איך להציג שם (להבדיל בין שמות פרטיים זהים)
-const LABEL={"אורנה":"אורנה לוי","גלית":"גלית ב","גלית זינגר":"גלית ז","לי-אור":"ליאור שפירא","שיר":"שיר אופיר"};
 
-// הלוח המקורי (תורנות שמירה תשפ"ז 26/27). [שעה, אחרי איזה שיעור, [אזור, ראשון|שני|...|שישי]], "/" = שניים באותה עמדה.
-// מבנה הלוח: zones = אזורי שמירה (need = כמה שומרים נדרשים), breaks = הפסקות (after = אחרי איזה שיעור,
-// days = באילו ימים, zones = אילו אזורים מאוישים), a = שיבוץ: "הפסקה|אזור|יום" -> שמות.
-const DEFAULT=(function(){
-  const src=[
-   ["7:45-8:10",0,"לפני הלימודים",[
-    ["חצר מתקנים","|||||"],
-    ["מגרשים/רחבה בניין החדש","יפעת|יפעת|אורנה לוי|אלי מור|יעל|צבי"]]],
-   ["9:40-10:00",2,"",[
-    ["חצר שומר ומסדרונות קומת כניסה","עדי אבן טוב|גלית ז|אסיף|דני|נועה חמו|לייה"],
-    ["רחבה בניין חדש","הילית שטרן|תדהר|סימה דוד|פנינה|הדר קורצויל|פנינה"],
-    ["חצר מתקנים","יערה|חגית אבידן|אנה|פאני|מאמי|צופיה"],
-    ["מגרש כדורסל","חסן/תמיר|שחר ש/פאני|מרים/תדהר|ארז|ליאור שפירא|שיר אופיר"],
-    ["מגרש כדורגל","חסן/תמיר|שחר ש/פאני|מרים/תדהר|ארז|ליאור שפירא|שיר אופיר"],
-    ["קומת יסודי","|||||"]]],
-   ["11:30-11:50",4,"",[
-    ["חצר שומר ומסדרונות קומת כניסה","גלית ז|אלי מור|לילך|תמיר|אסיף|"],
-    ["רחבה בניין חדש","נעמי קציר|הילית שטרן|עינת|שרית|חגית אבידן|"],
-    ["חצר מתקנים","גלית ב|תניה|טלי ברינברג|תניה|מרים|"],
-    ["מגרש כדורסל","אורנה לוי|אורנה מאיר|שרית|גלית ב|חסן|"],
-    ["מגרש כדורגל","אורנה לוי|אורנה מאיר|שרית|גלית ב|חסן|"],
-    ["קומת יסודי","|||||"]]],
-   ["12:35-12:55",5,"",[
-    ["חצר שומר ומסדרונות קומת כניסה","אינס|דני|צבי|צופיה|נעמי קציר|"],
-    ["רחבה בניין חדש","אורנה מאיר|דליה|הילה|מירי קריימר|דניאל צאל|"],
-    ["חצר מתקנים","עינת|מירי קריימר|דליה|אינס|לייה|"],
-    ["מגרש כדורסל","לילך/נועה חמו|דניאל צאל|ליאור שפירא|סימה דוד|יערה|"],
-    ["מגרש כדורגל","לילך/נועה חמו|דניאל צאל|ליאור שפירא|סימה דוד|יערה|"],
-    ["קומת יסודי","|||||"]]]];
-  const B={v:2,title:"תורנות שמירה תשפ״ז",zones:[],breaks:[],a:{}}, zid={};
-  src.forEach(([time,after,name,rows],bi)=>{
-    const bk={id:"b"+(bi+1),name,time,after,days:[1,1,1,1,1,bi<2?1:0],zones:[]};
-    rows.forEach(([zn,row])=>{
-      if(!zid[zn]){ zid[zn]="z"+(B.zones.length+1); B.zones.push({id:zid[zn],name:zn,need:zn==="קומת יסודי"?0:1}); }
-      bk.zones.push(zid[zn]);
-      row.split("|").forEach((c,d)=>{ if(c) B.a[bk.id+"|"+zid[zn]+"|"+d]=c.split("/").map(p=>ALIAS[p]||p); });
-    });
-    B.breaks.push(bk);
-  });
-  return B;
-})();
+// הלוח ההתחלתי (מהאקסל "תורנות שמירה תשפ"ז 26/27") נמצא ב-shmira_board.json - אותו קובץ קורא גם
+// כרטיס "השמירה הקרובה" בפורטל הצוות (shmira_next.js). אחרי שיש שרת, הלוח השמור בשרת גובר.
+// מבנה: zones [{id,name,need}], breaks [{id,name,time,after,days[6],zones[]}], a {"הפסקה|אזור|יום": [שמות]}.
+let DEFAULT=null;
 
 // ================= עזרים =================
 const $=id=>document.getElementById(id);
@@ -267,15 +269,22 @@ function showLogin(msg){
 }
 
 // ================= נתוני הלוח =================
-let BOARD=clone(DEFAULT), REV=0, SRC="embedded", LOADERR="";
+let BOARD=null, REV=0, SRC="embedded", LOADERR="";
 let VIEW="mine", VIEWAS=null, EDIT=false, ETAB="asg", DRAFT=null, DIRTY=false, SAVING=false, BARMSG="", SEL=null;
 const NOT_STAFF=["אבי קרן צבי","אופיר"];   // שמות במערכת השעות שאינם אנשי צוות לשיבוץ (צירוף שמות / מורה חיצוני)
-let TT=null, TTERR="";    // מערכות המורים (מי בבית הספר באיזה יום ושעה) - נטען רק במסך הסידור
-const canEdit=()=>!!(USER&&EDITORS.includes(USER.n));
+let TT=null, TTERR="";
+const MQ=window.matchMedia("(max-width:700px)"); let DAY=null;   // טלפון: יום אחד בכל פעם    // מערכות המורים (מי בבית הספר באיזה יום ושעה) - נטען רק במסך הסידור
+const canEdit=()=>!!(USER&&(EDIT_ROLES.includes(USER.r)||EDIT_NAMES.includes(USER.n)));
 const hasKey=()=>!!LS("gordon_skey");
 function valid(b){ return !!(b&&b.v===2&&Array.isArray(b.zones)&&Array.isArray(b.breaks)&&b.a&&typeof b.a==="object"
   &&b.zones.every(z=>z&&z.id)&&b.breaks.every(k=>k&&k.id&&Array.isArray(k.days)&&k.days.length===6&&Array.isArray(k.zones))); }
+async function loadDefault(){
+  if(DEFAULT) return;
+  try{ const d=await (await fetch("shmira_board.json?v="+Date.now(),{cache:"no-store"})).json(); if(valid(d)) DEFAULT=d; }catch(e){}
+  if(!DEFAULT){ DEFAULT={v:2,title:"לוח שמירות",zones:[],breaks:[],a:{}}; LOADERR="לא הצלחתי לטעון את הלוח"; }
+}
 async function loadBoard(){
+  await loadDefault(); if(!BOARD) BOARD=clone(DEFAULT);
   if(DUTY_API){
     try{ const d=await jsonp(DUTY_API,{});
       if(d&&d.ok){ LOADERR=""; REV=d.rev||0; if(valid(d.board)){BOARD=d.board;SRC="server";} else {BOARD=clone(DEFAULT);SRC="embedded";} }
@@ -341,6 +350,7 @@ function render(){
   m.innerHTML=(LOADERR?'<div class="note err">לא הצלחתי לטעון את הלוח המעודכן מהשרת ('+esc(LOADERR)+'). מוצג הלוח האחרון שידוע.</div>':"")
     +(EDIT?(ETAB==="def"?defHtml():asgHtml()):VIEW==="mine"?mineHtml():gridHtml(BOARD,false));
   const pl=document.querySelector(".plist"); if(pl) pl.scrollTop=st;
+  document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px");
   const va=$("viewas"); if(va) va.onchange=()=>{ VIEWAS=va.value===USER.n?null:va.value; render(); };
   const q=$("pq"); if(q) q.oninput=()=>{ const v=q.value.trim(); document.querySelectorAll(".plist .prow").forEach(r=>{ r.hidden=!!v&&!r.dataset.nm.includes(v); }); };
   renderBar();
@@ -366,33 +376,51 @@ function mineHtml(){
   }
   return h+'</section>';
 }
-// טבלה לכל הפסקה. ed=true: תאים לחיצים + סימוני חוסר/נוכחות (מסך השיבוץ)
+// תוכן תא אחד (הפסקה × אזור × יום). ed=true: לחיץ, עם סימוני חוסר/נוכחות (מסך השיבוץ)
+function cellParts(B,bk,z,d,ed,known){
+  const me=USER.n, c=cellOf(B,bk.id,z.id,d);
+  if(!ed){ const mine=c.includes(me);
+    return {cls:mine?"mine":(!MQ.matches&&d===today())?"today":"", attrs:"",
+      html:c.length?c.map(p=>'<span class="p'+(p===me?" me":"")+'">'+esc(disp(p))+'</span>').join(""):'<span class="none">—</span>'}; }
+  const miss=c.length<(z.need||0), hasSel=SEL&&c.includes(SEL), dim=SEL&&!hasSel&&presence(SEL,d,bk.after)===0;
+  return {cls:"ed"+(hasSel?" mine":miss?" miss":"")+(dim?" dim":""),
+    attrs:' tabindex="0" role="button" data-act="cell" data-b="'+bk.id+'" data-z="'+z.id+'" data-d="'+d+'" aria-label="'+esc(z.name)+", "+DAYS[d]+" "+esc(bk.time)+'"',
+    html:c.map(p=>{ const away=presence(p,d,bk.after)===0, unl=!known.has(p);
+        return '<span class="p'+(p===SEL?" me":"")+(away?" away":"")+(unl?" unl":"")+'" title="'+(away?"לא בבית הספר ביום הזה לפי מערכת השעות":unl?"לא ברשימת הנכנסים - לא יראו את השמירה בכניסה":"")+'">'+(away?"⚠ ":"")+esc(disp(p))+'</span>'; }).join("")
+      +(miss?'<span class="need">'+(c.length?"חסר/ה עוד "+(z.need-c.length):"חסר שומר/ת")+'</span>':c.length?"":'<span class="none">+ שיבוץ</span>')};
+}
+const curDay=()=>DAY!=null?DAY:(today()<6?today():0);
+function dayChips(){
+  return '<div class="daychips" role="group" aria-label="בחירת יום">'+DAYS.map((d,i)=>'<button data-day="'+i+'" aria-pressed="'+(i===curDay())+'">'+d+(i===today()?'<small>היום</small>':"")+'</button>').join("")+'</div>';
+}
+// לוח לכל הפסקה. במחשב: טבלה של אזור × 6 ימים. בטלפון: יום אחד בכל פעם, אזור בכל שורה.
 function gridHtml(B,ed){
-  const me=USER.n, td=today(), known=new Set(userNames());
-  let h="";
-  [...B.breaks].sort((a,b)=>tStart(a.time)-tStart(b.time)).forEach(bk=>{
+  const known=new Set(userNames()), mob=MQ.matches, D=curDay(), td=today();
+  const BK=[...B.breaks].sort((a,b)=>tStart(a.time)-tStart(b.time));
+  let h=mob?dayChips():"";
+  BK.forEach(bk=>{
     const Z=zonesOf(B,bk);
     h+='<section class="card"><div class="bhead"><h2>'+(bk.name?esc(bk.name)+" · ":"הפסקה ")+'<span class="time" style="font-family:Heebo;font-size:1.1rem">'+esc(bk.time)+'</span></h2></div>';
     if(!Z.length){ h+='<p class="none" style="margin-top:.5rem">לא הוגדרו אזורי שמירה להפסקה הזו'+(ed?' - מגדירים בשלב "הגדרת הלוח"':"")+'.</p></section>'; return; }
+    if(mob){
+      if(!bk.days[D]){ h+='<p class="none" style="margin-top:.4rem">אין הפסקה כזו ביום '+DAYS[D]+'.</p></section>'; return; }
+      h+='<div class="mlist">'+Z.map(z=>{ const c=cellParts(B,bk,z,D,ed,known);
+        return '<div class="mrow"><div class="mz">'+esc(z.name)+(ed&&z.need>1?' <span class="sub">('+z.need+')</span>':"")+'</div><div class="mc '+c.cls+'"'+c.attrs+'>'+c.html+'</div></div>'; }).join("")+'</div></section>';
+      return;
+    }
     h+='<div class="tblwrap"><table class="grid"><thead><tr><th>אזור</th>'+DAYS.map((d,i)=>'<th'+(i===td&&!ed?' class="today"':"")+'>'+d+'</th>').join("")+'</tr></thead><tbody>';
     Z.forEach(z=>{
       h+='<tr><th class="spot">'+esc(z.name)+(ed&&z.need>1?' <span class="sub">('+z.need+' שומרים)</span>':"")+'</th>';
       for(let d=0;d<6;d++){
         if(!bk.days[d]){ h+='<td class="off">—</td>'; continue; }
-        const c=cellOf(B,bk.id,z.id,d);
-        if(!ed){ const mine=c.includes(me);
-          h+='<td class="'+(mine?"mine":d===td?"today":"")+'">'+c.map(p=>'<span class="p'+(p===me?" me":"")+'">'+esc(disp(p))+'</span>').join("")+'</td>'; continue; }
-        const miss=c.length<(z.need||0), hasSel=SEL&&c.includes(SEL), dim=SEL&&!hasSel&&presence(SEL,d,bk.after)===0;
-        h+='<td class="ed'+(hasSel?" mine":miss?" miss":"")+(dim?" dim":"")+'" tabindex="0" role="button" data-act="cell" data-b="'+bk.id+'" data-z="'+z.id+'" data-d="'+d+'">'
-          +c.map(p=>{ const away=presence(p,d,bk.after)===0, unl=!known.has(p);
-            return '<span class="p'+(p===SEL?" me":"")+(away?" away":"")+(unl?" unl":"")+'" title="'+(away?"לא בבית הספר ביום הזה לפי מערכת השעות":unl?"לא ברשימת הנכנסים - לא יראו את השמירה בכניסה":"")+'">'+(away?"⚠ ":"")+esc(disp(p))+'</span>'; }).join("")
-          +(miss?'<span class="need">'+(c.length?"חסר/ה עוד "+(z.need-c.length):"חסר שומר/ת")+'</span>':c.length?"":'<span class="none">+</span>')+'</td>';
+        const c=cellParts(B,bk,z,d,ed,known);
+        h+='<td class="'+c.cls+'"'+c.attrs+'>'+(ed||c.html.indexOf('class="none"')<0?c.html:"")+'</td>';
       }
       h+='</tr>';
     });
     h+='</tbody></table></div></section>';
   });
-  return h||'<p class="none" style="margin-top:1rem">הלוח ריק.</p>';
+  return BK.length?h:'<p class="none" style="margin-top:1rem">הלוח ריק.</p>';
 }
 
 // ================= מסך הסידור: שלב 1 - הגדרת הלוח =================
@@ -404,23 +432,23 @@ function defHtml(){
   let h='<div class="note">כאן מגדירים את השלד של הלוח: <b>מתי</b> שומרים (ההפסקות), <b>איפה</b> (אזורי השמירה), ובאיזו הפסקה מאיישים כל אזור. אחר כך עוברים ל"② שיבוץ הצוות".</div>'
     +'<section class="card"><label>כותרת הלוח: <input type="text" data-f="title" value="'+esc(B.title||"")+'" style="min-width:15rem"></label></section>';
   // הפסקות
-  h+='<section class="card"><h2>מתי - ההפסקות</h2><div class="sub">"אחרי שיעור" משמש כדי להציע בשיבוץ את מי שמלמד/ת בצמוד להפסקה.</div><div class="tblwrap"><table class="deft"><thead><tr><th>שם (לא חובה)</th><th>מ-</th><th>עד</th><th>מיקום ביום</th><th>ימים</th><th></th></tr></thead><tbody>';
+  h+='<section class="card"><h2>מתי - ההפסקות</h2><div class="sub">"אחרי שיעור" משמש כדי להציע בשיבוץ את מי שמלמד/ת בצמוד להפסקה.</div><div class="tblwrap"><table class="deft stack"><thead><tr><th>שם (לא חובה)</th><th>מ-</th><th>עד</th><th>מיקום ביום</th><th>ימים</th><th></th></tr></thead><tbody>';
   B.breaks.forEach((k,i)=>{
-    h+='<tr><td><input type="text" data-f="bname" data-i="'+i+'" value="'+esc(k.name||"")+'" placeholder="למשל: הפסקת עשר"></td>'
-      +'<td><input type="time" data-f="bt0" data-i="'+i+'" value="'+tIn(k.time,0)+'" aria-label="שעת התחלה"></td>'
-      +'<td><input type="time" data-f="bt1" data-i="'+i+'" value="'+tIn(k.time,1)+'" aria-label="שעת סיום"></td>'
-      +'<td><select data-f="bafter" data-i="'+i+'">'+afterOpts(k)+'</select></td>'
-      +'<td class="days">'+DAYS.map((d,j)=>'<label>'+"אבגדהו"[j]+"׳"+'<input type="checkbox" data-f="bday" data-i="'+i+'" data-j="'+j+'"'+(k.days[j]?" checked":"")+' aria-label="'+d+'"></label>').join("")+'</td>'
-      +'<td><button class="ic del" data-act="bdel" data-i="'+i+'" title="מחיקת ההפסקה">🗑</button></td></tr>';
+    h+='<tr><td class="full" data-l="שם (לא חובה)"><input type="text" data-f="bname" data-i="'+i+'" value="'+esc(k.name||"")+'" placeholder="למשל: הפסקת עשר"></td>'
+      +'<td data-l="מ-"><input type="time" data-f="bt0" data-i="'+i+'" value="'+tIn(k.time,0)+'" aria-label="שעת התחלה"></td>'
+      +'<td data-l="עד"><input type="time" data-f="bt1" data-i="'+i+'" value="'+tIn(k.time,1)+'" aria-label="שעת סיום"></td>'
+      +'<td class="full" data-l="מיקום ביום"><select data-f="bafter" data-i="'+i+'">'+afterOpts(k)+'</select></td>'
+      +'<td class="days full" data-l="ימים">'+DAYS.map((d,j)=>'<label>'+"אבגדהו"[j]+"׳"+'<input type="checkbox" data-f="bday" data-i="'+i+'" data-j="'+j+'"'+(k.days[j]?" checked":"")+' aria-label="'+d+'"></label>').join("")+'</td>'
+      +'<td class="full"><button class="ic del" data-act="bdel" data-i="'+i+'" title="מחיקת ההפסקה">🗑<span class="mtxt"> מחיקת ההפסקה</span></button></td></tr>';
   });
   h+='</tbody></table></div><button class="btn" data-act="badd" style="margin-top:.7rem">+ הפסקה</button></section>';
   // אזורים
-  h+='<section class="card"><h2>איפה - אזורי השמירה</h2><div class="sub">"שומרים נדרשים" קובע מתי תא מסומן כחסר. 0 = אזור שלא חובה לאייש.</div><div class="tblwrap"><table class="deft"><thead><tr><th>שם האזור</th><th>שומרים נדרשים</th><th>סדר</th><th></th></tr></thead><tbody>';
+  h+='<section class="card"><h2>איפה - אזורי השמירה</h2><div class="sub">"שומרים נדרשים" קובע מתי תא מסומן כחסר. 0 = אזור שלא חובה לאייש.</div><div class="tblwrap"><table class="deft stack"><thead><tr><th>שם האזור</th><th>שומרים נדרשים</th><th>סדר</th><th></th></tr></thead><tbody>';
   B.zones.forEach((z,i)=>{
-    h+='<tr><td><input type="text" data-f="zname" data-i="'+i+'" value="'+esc(z.name)+'"></td>'
-      +'<td><input type="number" min="0" max="4" data-f="zneed" data-i="'+i+'" value="'+(z.need||0)+'"></td>'
-      +'<td><button class="ic" data-act="zmv" data-i="'+i+'" data-dir="-1" title="למעלה">↑</button> <button class="ic" data-act="zmv" data-i="'+i+'" data-dir="1" title="למטה">↓</button></td>'
-      +'<td><button class="ic del" data-act="zdel" data-i="'+i+'" title="מחיקת האזור">🗑</button></td></tr>';
+    h+='<tr><td class="full" data-l="שם האזור"><input type="text" data-f="zname" data-i="'+i+'" value="'+esc(z.name)+'"></td>'
+      +'<td data-l="שומרים נדרשים"><input type="number" min="0" max="4" data-f="zneed" data-i="'+i+'" value="'+(z.need||0)+'"></td>'
+      +'<td data-l="סדר"><button class="ic" data-act="zmv" data-i="'+i+'" data-dir="-1" title="למעלה">↑</button> <button class="ic" data-act="zmv" data-i="'+i+'" data-dir="1" title="למטה">↓</button></td>'
+      +'<td class="full"><button class="ic del" data-act="zdel" data-i="'+i+'" title="מחיקת האזור">🗑<span class="mtxt"> מחיקת האזור</span></button></td></tr>';
   });
   h+='</tbody></table></div><button class="btn" data-act="zadd" style="margin-top:.7rem">+ אזור שמירה</button></section>';
   // מטריצה
@@ -517,7 +545,9 @@ $("main").addEventListener("click",e=>{
   prune(B); touch(); render();
   if(a==="zadd"){ const inp=document.querySelector('[data-f="zname"][data-i="'+(B.zones.length-1)+'"]'); if(inp){ inp.focus(); inp.select(); } }
 });
-$("main").addEventListener("keydown",e=>{ if(EDIT&&(e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("td[data-act]")){ e.preventDefault(); e.target.click(); } });
+$("main").addEventListener("click",e=>{ const t=e.target.closest("[data-day]"); if(t){ DAY=+t.dataset.day; render(); } });
+(MQ.addEventListener?MQ.addEventListener("change",()=>{ if(USER&&BOARD) render(); }):MQ.addListener(()=>{ if(USER&&BOARD) render(); }));
+$("main").addEventListener("keydown",e=>{ if(EDIT&&(e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("[data-act=cell]")){ e.preventDefault(); e.target.click(); } });
 $("main").addEventListener("change",e=>{
   if(!EDIT) return;
   const t=e.target, f=t.dataset&&t.dataset.f; if(!f) return;
