@@ -6,7 +6,7 @@
 //        אסיף מעביר את הקישור לחסן ולצוות ההנהלה. בלי המפתח אי אפשר לשנות דבר.
 // אין כאן תעודות זהות - רק שמות, מקומות ושעות.
 
-var PAGE_URL = "https://asifbenish-tech.github.io/gordon-timetable/shmira.html";
+var PAGE_URL = "https://asifbenish-tech.github.io/gordon-timetable/shmira_manage.html";
 
 function ensure_() {
   var p = PropertiesService.getScriptProperties();
