@@ -501,6 +501,13 @@ async function startEdit(){
       DRAFT=s.d; LAST=JSON.stringify(DRAFT); DIRTY=true; }
     else if(s) LS(DRAFT_KEY,null);
   }catch(e){ LS(DRAFT_KEY,null); }
+  // מעבר ממצב ניסיון לשרת: סידור שנשמר רק במכשיר הזה מוצע להעלאה כשבשרת עוד אין לוח
+  try{ const l=JSON.parse(LS("gordon_shmira_local2")||"null");
+    if(DUTY_API&&!DIRTY&&REV===0&&SRC==="embedded"&&valid(l)&&JSON.stringify(l)!==ORIG){
+      if(confirm("נמצא סידור שנשמר קודם רק במכשיר הזה (במצב ניסיון).\nלהעלות אותו עכשיו כדי שכל הצוות יראה? (אחרי זה לוחצים \"שמירה\")")){ DRAFT=l; LAST=JSON.stringify(DRAFT); DIRTY=true; }
+      else LS("gordon_shmira_local2",null);
+    }
+  }catch(e){}
   render();
 }
 async function save(){
@@ -517,7 +524,7 @@ async function save(){
     try{ const d=await jsonp(DUTY_API,{}); if(d&&d.ok&&JSON.stringify(d.board)===sent) res={ok:true,rev:d.rev}; }catch(e){}
   }
   SAVING=false;
-  if(res&&res.ok){ REV=res.rev||REV+1; SRC="server"; done(); }
+  if(res&&res.ok){ REV=res.rev||REV+1; SRC="server"; LS("gordon_shmira_local2",null); done(); }
   else { BARMSG=(res&&res.error)||"השמירה נכשלה - בדקו את החיבור ונסו שוב"; renderBar(); }
 }
 document.addEventListener("keydown",e=>{ if(EDIT&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ e.preventDefault(); undo(); } });
