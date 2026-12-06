@@ -4,6 +4,7 @@
 
    python version_export.py <הצעה> <מזהה> "<שם>" [<קובץ פלט>]
        למשל: python version_export.py leave_solve after_hanukkah "מערכת אחרי חנוכה"
+             python version_export.py leave_extreme after_hanukkah_extreme "גרסת אקסטרים אחרי חנוכה" --status experiment
    הקובץ כולל שתי גרסאות: "published" (מה שהמורים רואים עכשיו) והגרסה של ההצעה (טיוטה).
    בלי ת"ז ובלי פרטים אישיים. הטיוטה נשמרת בניהול הצוות במאגר שרק ההנהלה קוראת (ttversions) -
    לא בקובץ ציבורי. שום דבר לא מתפרסם למורים."""
@@ -32,11 +33,13 @@ def version(vid, name, status, data, cons):
 if __name__ == "__main__":
     if len(sys.argv) < 4: print(__doc__); sys.exit(2)
     prop, vid, vname = sys.argv[1:4]
+    vstatus = "draft"
+    if "--status" in sys.argv: vstatus = sys.argv[sys.argv.index("--status") + 1]; del sys.argv[sys.argv.index("--status"):sys.argv.index("--status") + 2]   # draft = בעבודה, experiment = ניסוי (לצפייה)
     pdir = os.path.join(ROOT, "proposals", prop); bdir = os.path.join(pdir, "build")
     outf = sys.argv[4] if len(sys.argv) > 4 else os.path.join(pdir, "out", f"גרסאות מערכת - {vname}.json")
     pub = version("published", "המערכת המפורסמת", "published", viewer_data(os.path.join(ROOT, "viewer.html")), constraints(ROOT))
     ov = os.path.join(bdir, "_overrides.json")
-    draft = version(vid, vname, "draft", viewer_data(os.path.join(pdir, "out", "viewer.html")),
+    draft = version(vid, vname, vstatus, viewer_data(os.path.join(pdir, "out", "viewer.html")),
                     constraints(bdir, ov if os.path.exists(ov) else None))
     io.open(outf, "w", encoding="utf-8").write(json.dumps({"kind": "gordon-ttversions", "versions": [pub, draft]}, ensure_ascii=False))
     s = io.open(outf, encoding="utf-8").read()
