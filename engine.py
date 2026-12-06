@@ -485,8 +485,8 @@ for _c,_d in EDUTY.items():
     _k=(_c,(_d,4),HOMEROOM[_c])
     if _k in x: m.Add(x[_k]==1)
 
-# אסיף/תמיר: שעה בכל כיתת ו
-for t in ("אסיף","תמיר"):
+# אסיף/תמיר: שעה בכל כיתת ו (ELEM_RULE_OFF ב-data2: מורה שהכלל הזה מבוטל לו בהצעה)
+for t in [t for t in ("אסיף","תמיר") if t not in ELEM_RULE_OFF]:
     for c in CLASSES:
         v=[x[(c,s,t)] for s in NONFRI if (c,s,t) in x]
         if v:

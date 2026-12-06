@@ -95,3 +95,18 @@ def _mir_day(_d):
     return [x[k] for k in x if k[2] == "מרים" and k[1][0] == _d] + [hx[k] for k in hx if k[3] == "מרים" and k[1][0] == _d]
 m.Add(sum(_mir_day(4)) <= 6)
 m.Add(sum(_mir_day(0)) >= 3)
+
+# ---- לפחות שעתיים בכיתה (המנהל 06.12): מורה שנכנס/ת לכיתה שאינה כיתתו/ה - 0 או לפחות 2 שעות בשבוע ----
+# חוץ מספורט (מכסה קבועה לכל כיתה), משחקי חשיבה (FIXED_LESSONS) ותל"ן.
+_MIN2_SKIP = {"פאני", "חסן", 'תל"ן'} | {t for (t, _l) in FIXED_LESSONS.values()}
+_nm2 = 0
+for _c in CLASSES:
+    for _t in sorted(allowed[_c]):
+        if _t in _MIN2_SKIP or _t == HOMEROOM.get(_c): continue
+        _v = [x[(_c, s2, _t)] for s2 in NONFRI if (_c, s2, _t) in x]
+        if len(_v) < 2:
+            for _vv in _v: m.Add(_vv == 0)
+            continue
+        _in = m.NewBoolVar(f"min2_{_t}_{_c}")
+        m.Add(sum(_v) >= 2).OnlyEnforceIf(_in); m.Add(sum(_v) == 0).OnlyEnforceIf(_in.Not()); _nm2 += 1
+print(f"לפחות שעתיים בכיתה: {_nm2} זוגות מורה-כיתה")
