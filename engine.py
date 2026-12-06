@@ -505,6 +505,7 @@ OBJ_E=(-300*sum(orna)+10000*sum(empty.values())+sum(pen)+200*(len(farm)-sum(farm
 _SEDF=__import__('data2').load_sed()
 for _t in ALLC:
     if False: pass
+    elif _t in CIRCLE_FREE:          pass                # הצעה: מותר להעביר בין קבוצת שני לשלישי (data2)
     elif _t=="אלי":                  m.Add(gm[_t]==0)   # קבוצת שלישי (קבוע)
     elif _t=="שרית":                 m.Add(gm[_t]==0)   # לקבוצת שלישי (תורנות שני ש4)
     elif _t in _SEDF["קבוצת שני"]:   m.Add(gm[_t]==1)
