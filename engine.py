@@ -15,8 +15,7 @@ DEU=[c for c in CLASSES if c[0] in "דהו"]; B_CL=[c for c in CLASSES if c.star
 G_CL=[c for c in CLASSES if c[0]=="ג"]
 POOL={t:(cap, list(cls) if isinstance(cls,list) else (list(CLASSES) if cls=="*" else [c for c in CLASSES if c[0] in cls]))
       for t,(cap,cls) in ELEM_POOL.items()}   # ELEM_POOL ב-data2 - מקור אחד
-TLN_OFF2={"הילית":["חמישי","שישי"],"חגית":["רביעי","חמישי"],"יפעת":["חמישי","שישי"],"יעל":[]}
-TLN_UN2={"הילית":[(2,h) for h in range(4,9)],"חגית":[],"יפעת":[],"יעל":[]}   # תל"ן גמיש על 4 ימים
+TLN_OFF2=TLN_DAYS_OFF; TLN_UN2=TLN_BLOCKED   # data2 - מקור אחד (תל"ן גמיש על 4 ימים)
 
 def blk(t):
     b=set()
@@ -84,7 +83,7 @@ for c in CLASSES:
 
 # צופיה: חמישי חופש (DAYS_OFF2), שני/רביעי משעה 3 (TCONS) - בנתונים ב-data2
 # צופיה מלמדת בא פנינה בשלישי ש6 (פנינה במעגל שיח 5-6) - מכסה את הכיתה
-m.Add(x[("א פנינה",(2,6),"צופיה")]==1)
+if ZOFIA_CO and ("א פנינה",(2,6),"צופיה") in x: m.Add(x[("א פנינה",(2,6),"צופיה")]==1)
 
 # חסן ופאני מורי ספורט: מכסה לכל כיתה קשיחה (שעה נוספת = שיעור ספורט שלישי)
 for t in ("חסן","פאני"):
@@ -102,8 +101,8 @@ for _t,_maxd in MAXDAYS.items():
                 if (c,(d,h),_t) in x: m.Add(x[(c,(d,h),_t)]<=b)
     m.Add(sum(_dv)<=_maxd)
 
-CIR_MON=["דני","אינס","דניאל","תמיר","אלי","נעמי","תניה","דליה","אנה"]
-CIR_TUE=["אסיף","פנינה","יערה","אורנה","גלית","שרית","לייה","מירי","אביטל"]
+CIR_MON=[t for t in ["דני","אינס","דניאל","תמיר","אלי","נעמי","תניה","דליה","אנה"] if t not in ABSENT]
+CIR_TUE=[t for t in ["אסיף","פנינה","יערה","אורנה","גלית","שרית","לייה","מירי","אביטל"] if t not in ABSENT]
 # NIHUL: מ-data2 (import *)
 blkh={}
 for tag,d in (("m",1),("u",2)):
@@ -177,12 +176,12 @@ for _ct,_nt in (("ה תניה",11),("ה דני",6)):
     _fxt=sum(1 for (cc,ss),tt in fixed.items() if tt=="תניה" and cc==_ct)
     _vt=[x[(_ct,s,"תניה")] for s in NONFRI if (_ct,s,"תניה") in x]
     if _vt: m.Add(sum(_vt)==_nt-_fxt)
-# צופיה: 2 שעות אנגלית בכל כיתת ג, וסה"כ עד 18
-for c,n in (("ג לייה",2),("ג דליה",2),("ג דניאל",3)):
+# צופיה: 2 שעות אנגלית בכל כיתת ג, וסה"כ עד 18 (ZOFIA_CO=False: לפי QUOTA בלבד, בלי מקבילות)
+for c,n in ((("ג לייה",2),("ג דליה",2),("ג דניאל",3)) if ZOFIA_CO else ()):
     v=[x[(c,s,"צופיה")] for s in NONFRI if (c,s,"צופיה") in x]
     if v: m.Add(sum(v)==n)
 v=[x[(c,s,"צופיה")] for c in CLASSES for s in NONFRI if (c,s,"צופיה") in x]
-m.Add(sum(v)==18-4-3)                   # משרה 18: 11 שעות החלפה + 4 בשישי (א אנה)
+if ZOFIA_CO: m.Add(sum(v)==18-4-3)                   # משרה 18: 11 שעות החלפה + 4 בשישי (א אנה)
                                         # + 3 שעות מקבילות (2 עם אנה, 1 עם פנינה)
 # צופיה: יום חופש חמישי
 # שעות מקבילות של צופיה (מצטרפת לשיעור, לא מחליפה מורה).
@@ -190,7 +189,7 @@ m.Add(sum(v)==18-4-3)                   # משרה 18: 11 שעות החלפה + 
 # עם פנינה - שעה אחת, המיקום לבחירת הפותר.
 CO_FIX={"anna":[(2,1),(2,2)]}          # ירדה השעה של שני ש5
 co={}
-for tag,cls,hr,n in (("anna","א אנה","אנה",2),("pnina","א פנינה","פנינה",1)):
+for tag,cls,hr,n in ((("anna","א אנה","אנה",2),("pnina","א פנינה","פנינה",1)) if ZOFIA_CO else ()):
     vs=[]
     for sl in NONFRI:
         b=m.NewBoolVar(f"co{tag}{sl}")
@@ -210,17 +209,10 @@ for tag,cls,hr,n in (("anna","א אנה","אנה",2),("pnina","א פנינה","�
             if kk in x: m.Add(x[kk]+b<=1)
         vs.append(b); co[(tag,sl)]=b
     m.Add(sum(vs)==n)
-for sl in NONFRI:                                # ולא בשתי מקבילות בו-זמנית
+for sl in (NONFRI if ZOFIA_CO else ()):         # ולא בשתי מקבילות בו-זמנית
     m.Add(co[("anna",sl)]+co[("pnina",sl)]<=1)
 
-# טלי: יומיים עבודה בלבד
-tdays=[]
-for d in range(5):
-    b=m.NewBoolVar(f"tali{d}"); tdays.append(b)
-    for c in CLASSES:
-        for h in range(1,DAY_HOURS[d]+1):
-            if (c,(d,h),"טלי") in x: m.Add(x[(c,(d,h),"טלי")]<=b)
-m.Add(sum(tdays)<=2)
+# טלי: ימי העבודה שלה - MAXDAYS ב-data2 (היה כאן עותק קבוע של "יומיים")
 # אורנה: כמה שיותר בכיתה שלה
 orna=[x[("ו אורנה",s,"אורנה")] for s in NONFRI if ("ו אורנה",s,"אורנה") in x]
 
@@ -334,7 +326,7 @@ for c in CLASSES:
 # שעה "חצויה": מורת תל"ן אחת עם חצי כיתה, החצי השני בשיעור רגיל עם מורה אחר/ת.
 # לכל כיתה: 2*מלאות + חצויות = 4 יחידות-חצי (כלומר שעתיים תל"ן לכל תלמיד).
 TLN_T=["יעל","חגית","הילית","יפעת"]
-TLN_Q={"יעל":12,"חגית":8,"הילית":16,"יפעת":16}     # מכסות קבועות - לא יורדות
+TLN_Q=TLN_HOURS     # מכסות קבועות - לא יורדות (data2)
 def _tfree(u,s):
     if DAY_NAMES[s[0]] in TLN_OFF2[u]: return False
     if s in TLN_UN2[u]: return False
@@ -1257,10 +1249,12 @@ if os.environ.get("PINS"):
         else: print(f"PINS: אין משתנה ל-{_k} (מורה חסום/לא מלמד שם) - מדלג")
     print(f"PINS: {_np} נעילות")
 # EXTRA=<קובץ py>  אילוצים נוספים להצעה: הקובץ רץ כאן עם כל משתני המודל (m, x, hx, hfree, ...).
+# EXTRA_OBJ: איברים שההצעה מוסיפה למטרה (רך) - רשימה ריקה כברירת מחדל
+EXTRA_OBJ=[]
 if os.environ.get("EXTRA"):
     exec(compile(io.open(os.environ["EXTRA"],encoding="utf-8").read(), os.environ["EXTRA"], "exec"))
     print(f"EXTRA: {os.environ['EXTRA']} הוחל")
-m.Minimize(OBJ_E + OBJ_H + 6000*sum(_sp_pen) - 1500*sum(_tln_tue) - 120*sum(_HOMEHALF) + STAB*sum(_stab))
+m.Minimize(OBJ_E + OBJ_H + 6000*sum(_sp_pen) - 1500*sum(_tln_tue) - 120*sum(_HOMEHALF) + STAB*sum(_stab) + sum(EXTRA_OBJ))
 sol=cp_model.CpSolver()
 import os as _os
 sol.parameters.max_time_in_seconds=float(_os.environ.get("TL","150"))

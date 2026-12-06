@@ -1,0 +1,64 @@
+# אילוצים להצעת leave_solve (רץ בתוך engine.py, עם כל משתני המודל)
+
+# ---- יפעת: מחנכת ב אביטל וגם מורת תל"ן - לא בשני המקומות באותה שעה ----
+for _s in NONFRI:
+    _reg = [x[k] for k in x if k[2] == "יפעת" and k[1] == _s]
+    _tl = [v for k, v in hf.items() if k[2] == "יפעת" and k[1] == _s]
+    _tl += [x[(c, _s, 'תל"ן')] for c in CLASSES if c not in ALEF and "יפעת" in TLN_PAIR.get(c, ()) and (c, _s, 'תל"ן') in x]
+    _tl += [alef_sub[("יפעת", c, _s)] for c in ALEF if ("יפעת", c, _s) in alef_sub]
+    if _reg and _tl: m.Add(sum(_reg) + sum(_tl) <= 1)
+
+# ---- צופיה: בדיוק שעתיים אנגלית בכל כיתת ג ----
+for _c in ("ג לייה", "ג דליה", "ג דניאל"):
+    _v = [x[(_c, s, "צופיה")] for s in NONFRI if (_c, s, "צופיה") in x]
+    m.Add(sum(_v) == 2)
+
+# ---- שרית: יוצאת מו אורנה (השעתיים שלה עוברות לכיתתה) ----
+for _k in [k for k in x if k[2] == "שרית" and k[0] == "ו אורנה"]: m.Add(x[_k] == 0)
+
+# ---- ליאת: רביעי + עוד יום אחד לכל היותר ----
+_ld = []
+for _d in (0, 1, 2, 4):
+    _b = m.NewBoolVar(f"liat_d{_d}"); _ld.append(_b)
+    for _k in [k for k in x if k[2] == "ליאת" and k[1][0] == _d]: m.Add(x[_k] <= _b)
+m.Add(sum(_ld) <= 1)
+
+# ---- ניר: שלישי (מגמה) + עד יומיים נוספים; בכל כיתה שהוא נכנס אליה - לפחות שעתיים ----
+_nd = []
+for _d in (0, 1, 3, 4):
+    _b = m.NewBoolVar(f"nir_d{_d}"); _nd.append(_b)
+    for _k in [k for k in x if k[2] == "ניר" and k[1][0] == _d]: m.Add(x[_k] <= _b)
+m.Add(sum(_nd) <= 2)
+for _c in CLASSES:
+    _v = [x[k] for k in x if k[2] == "ניר" and k[0] == _c]
+    if _v:
+        _u = m.NewBoolVar(f"nir_in_{_c}")
+        m.Add(sum(_v) >= 2).OnlyEnforceIf(_u); m.Add(sum(_v) == 0).OnlyEnforceIf(_u.Not())
+
+# ---- עדיף שמורה ילמד כמה שיותר שעות באותה כיתה: קנס על כל כיתה נוספת למורה שאינו המחנך ----
+_POOLT = set(POOL) | {"מרים", "דניאל", "יערה"}
+for _t in sorted(_POOLT):
+    for _c in CLASSES:
+        if HOMEROOM.get(_c) == _t: continue
+        _v = [x[k] for k in x if k[2] == _t and k[0] == _c]
+        if not _v: continue
+        _u = m.NewBoolVar(f"use_{_t}_{_c}")
+        for _vv in _v: m.Add(_vv <= _u)
+        EXTRA_OBJ.append(250 * _u)
+
+# ---- טלי: עדיפה בב אביטל (מכירה את הכיתה) ----
+EXTRA_OBJ += [-150 * x[k] for k in x if k[2] == "טלי" and k[0] == "ב אביטל"]
+
+# ---- מרים / חטיבה (כללי הצעת מרים v5): אין שעה שמינית; כיתות ז מסיימות בשלישי בש6 ----
+for _k in hfree:
+    if _k[1][1] == 8 and _k[1][0] < 5: m.Add(hfree[_k] == 1)
+for _c in ("ז אלי", "ז נעמי"):
+    for _h in (7, 8):
+        if (_c, (2, _h)) in hfree: m.Add(hfree[(_c, (2, _h))] == 1)
+print("leave_solve extra: יפעת תל\"ן/כיתה, צופיה 2 בכל ג, שרית, ליאת, ניר, ריכוז שעות, טלי בב אביטל, מרים")
+
+# ---- שרית: 20 שעות בכיתתה (כולל שישי) - השעתיים מו אורנה עוברות אליה ----
+_fx = sum(1 for (c, s), t in fixed.items() if t == "שרית" and c == "ו שרית")
+_sv = sum(x[k] for k in x if k[2] == "שרית" and k[0] == "ו שרית")
+_sh = m.NewIntVar(0, 20, "sarit_short"); m.Add(_sv + _sh >= 20 - _fx)
+EXTRA_OBJ.append(3000 * _sh)        # רך וחזק: כמה שיותר קרוב ל-20 (20 בדיוק אינו פתיר)

@@ -11,7 +11,8 @@ def _conv(v):
     if isinstance(v, dict):
         out = {}
         for k, x in v.items():
-            if isinstance(k, str) and "|" in k: k = tuple(k.split("|"))
+            if isinstance(k, str) and "|" in k:
+                k = tuple(int(a) if a.lstrip("-").isdigit() else a for a in k.split("|"))   # "2|1" -> (2,1)
             elif isinstance(k, str) and k.lstrip("-").isdigit(): k = int(k)
             out[k] = _conv(x)
         return out
