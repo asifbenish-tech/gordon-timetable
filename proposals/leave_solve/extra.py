@@ -75,3 +75,6 @@ for _d in (0, 1, 2, 3):
     _b = m.NewBoolVar(f"inbal_d{_d}"); _id.append(_b)
     for _k in [k for k in x if k[2] == "ענבל" and k[1][0] == _d]: m.Add(x[_k] <= _b)
 m.Add(sum(_id) <= 1)
+
+# ---- המורים החדשים/המגדילים יחד: עד 30 שעות בכיתות (בלי 4 שעות המגמה של ניר) - המנהל 06.12 ----
+m.Add(sum(x[k] for k in x if k[2] in ("טלי", "ניר", "ליאת", "ענבל")) <= 30)
