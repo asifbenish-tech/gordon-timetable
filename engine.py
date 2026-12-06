@@ -1272,8 +1272,28 @@ def _watch():
         if _STALL and _prog.best is not None and (_time.time()-_t0)-_prog.t_best>_STALL:
             print(f"  אין שיפור {_STALL:.0f} שנ' - עוצר (הפתרון הטוב נמצא אחרי {_prog.t_best:.0f} שנ')",flush=True)
             sol.stop_search(); break
-_thr.Thread(target=_watch,daemon=True).start()
 _t_solve=_time.time()
+# ---- HOLES_FIRST=1: שני שלבים. שלב 1 - רק כמה שפחות חוסרים (בעיה פשוטה, לרוב מוכחת עד הסוף).
+#      שלב 2 - המטרה המלאה (יציבות, מכסות, העדפות), בלי להוסיף חוסרים, מתחיל מהפתרון של שלב 1.
+if _os.environ.get("HOLES_FIRST")=="1":
+    _OBJ_FULL=type(m.Proto().objective)(); _OBJ_FULL.copy_from(m.Proto().objective)
+    m.Minimize(sum(empty.values()))
+    _s1=cp_model.CpSolver(); _s1.parameters.num_workers=sol.parameters.num_workers; _s1.parameters.random_seed=7
+    _s1.parameters.max_time_in_seconds=float(_os.environ.get("P1T","180"))
+    _st1=_s1.Solve(m)
+    if _st1 in (cp_model.OPTIMAL,cp_model.FEASIBLE):
+        _h1=int(round(_s1.ObjectiveValue()))
+        print(f"שלב 1 (רק חוסרים): {_h1} חוסרים ביסודי - {_s1.StatusName(_st1)}{' (מוכח: אי אפשר פחות)' if _st1==cp_model.OPTIMAL else ''} · {_s1.WallTime():.0f} שנ'",flush=True)
+        m.Add(sum(empty.values())<=_h1)
+        m.ClearHints()
+        _r=_s1.ResponseProto()
+        m.Proto().solution_hint.vars.extend(range(len(_r.solution))); m.Proto().solution_hint.values.extend(_r.solution)
+    else:
+        print("שלב 1 נכשל:",_s1.StatusName(_st1),flush=True)
+    m.Proto().objective.copy_from(_OBJ_FULL)
+    _left=float(_os.environ.get("TL","150"))-(_time.time()-_t_solve)
+    sol.parameters.max_time_in_seconds=max(60.0,_left)
+_thr.Thread(target=_watch,daemon=True).start()
 st=sol.Solve(m,_prog); _done[0]=True
 print(f"זמן פותר: {_time.time()-_t_solve:.0f} שנ' · {_prog.n} פתרונות · עובדים {sol.parameters.num_workers}")
 print("status:", sol.StatusName(st))

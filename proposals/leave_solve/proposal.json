@@ -405,7 +405,7 @@
  "extra": "extra.py",
  "warm": "warm",
  "env": {
-  "WORKERS": "8"
+  "HOLES_FIRST": "1"
  },
  "rules_doc": [
   [
