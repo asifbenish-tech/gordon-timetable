@@ -50,7 +50,17 @@ def _home_busy(hr, c, d, h):
         v = H[c2].get(f"{d},{h}") or ""
         if hr in v.split(" – ")[-1].split(" + "): return c2   # 'שרית + חסן' = שניהם תפוסים
     a = away_map(hr).get(f"{d},{h}")
-    return a or None
+    if a: return a
+    # יום חופש / שעה חסומה / בחופשה: המחנך/ת לא בבית הספר - אין "כיסוי זמני" (צופיה הוצגה בחמישי)
+    from data2 import DAYS_OFF2 as _DO2, ABSENT as _AB2, tcons_blocked as _tcb, UNAVAIL2 as _UN2
+    if hr in _AB2: return "חופשה"
+    from data2 import EVENTS2 as _EV2
+    if (d, h) in _EV2.get(hr, []): return "הדרכה/ישיבה"
+    for _tk, _tv in TLN.items():                      # מחנך/ת שהיא גם מורת תל"ן (יפעת)
+        if _tk.endswith(f"|{d},{h}") and hr in _tv.replace('חצי תל"ן ', "").split(" · ")[0].split(" + "): return 'תל"ן ב' + _tk.split("|")[0]
+    if DAY_NAMES[d] in _DO2.get(hr, []): return f"יום החופש ({DAY_NAMES[d]})"
+    if _tcb(hr, d, h) or (isinstance(_UN2.get(hr), list) and (d, h) in _UN2[hr]): return "שעה חסומה"
+    return None
 
 # הצעה עם החלפה ישירה (subst.py): תאים בלי מורה ותאים שבהם המורה שנכנס/ה אינו/ה פנוי/ה
 try: FLAGS = json.load(io.open("_flags.json", encoding="utf-8"))
@@ -324,7 +334,8 @@ _QF={t:QUOTA_FILE[t] for t in (
  "מרים","צופיה","טלי","לי-אור","שחר","דניאל","דני","אינס","מירי","אנה","פנינה",
  "אביטל","יערה","לייה","דליה","תניה","אורנה","סימה","פאני","חסן","שרית")
  if t in QUOTA_FILE and t not in _ABS}                      # נעדרים לא מועמדים לכיסוי
-_QF.update({t:QUOTA_FILE[t] for t in _EPOOL if t in QUOTA_FILE and t not in _ABS and t not in _QF})   # מורים חדשים במאגר
+from data2 import COVER_EXTRA as _CX
+_QF.update({t:QUOTA_FILE[t] for t in _CX if t in QUOTA_FILE and t not in _ABS})   # מורים חדשים (הצעה) - data2.COVER_EXTRA
 # ניצול בפועל מתוך util (יסודי+חטיבה+תל"ן+מגמות), לא רק היסודי. קודם חסן
 # הופיע כמועמד עם "16 שעות פנויות" בזמן שהוא בפועל 26/26.
 _load={u["t"]:u["tot"] for u in util}
