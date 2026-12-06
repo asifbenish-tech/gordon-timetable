@@ -32,6 +32,7 @@ def ok(t,c,d,h):
         days={dd for cc in CLASSES for (dd,hh) in SLOTS if S[cc][f'{dd},{hh}']==t}
         if d not in days and len(days)>=md: return False
     if t in ABSENT: return False                                    # בחופשה - לא ממלא/ת
+    if FILL_MIN2 and t != HOMEROOM.get(c) and not any(v == t for v in S[c].values()): return False   # לא שעה בודדת בכיתה
     if t in FILL_DAYS and DAY_NAMES[d] not in FILL_DAYS[t]: return False   # data2.FILL_DAYS
     if tcons_blocked(t,d,h,DAY_HOURS[d]): return False      # TCONS ב-data2 (מקור אחד עם המנוע)
     if DAY_NAMES[d] in off: return False
