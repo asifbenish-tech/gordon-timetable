@@ -17,7 +17,9 @@
      teachers         - לכל מורה רשימת אירועים [side, day, hour, label]
                         side: יסודי / חטיבה / תל"ן / מגמות / סדירות
      sedirot          - מפגשות, ישיבת מרכזי בית חינוך, קבוצות
-     holes            - רשימת החוסרים הפתוחים ביסודי (מכוסים זמנית ע"י המחנך)"""
+     holes            - רשימת החוסרים הפתוחים ביסודי (מכוסים זמנית ע"י המחנך)
+     constraints      - לכל מורה: off (ימי חופש), unavail ("יום,שעה"), tcons (אילוצים אישיים), maxdays,
+                        quota (משרה לתצוגה), maxq, events (מפגשה/ישיבות - לקריאה), desc. ראו cons_sync.current()"""
 import json, io, sys, importlib.util, datetime
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -63,6 +65,9 @@ out = {
         "אסיפת צוות - ראשון": {"hours": [6, 7], "who": ["כל המורים"]},
     },
     "holes": holes,
+    # אילוצי המורים ומשרות - אותה רשומה שמסך האילוצים וניהול הצוות (gordon-users) עובדים איתה.
+    # מקור אחד: cons_sync.current() נגזר מ-data2/hdata. בלי ת"ז ובלי פרטים אישיים.
+    "constraints": __import__("cons_sync").current(),
 }
 
 # ---- רשימה שטוחה ואחידה: כל שיעור עם מקצוע, מורה ומזהי האפליקציה ----
