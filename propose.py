@@ -126,8 +126,13 @@ def main():
 
     # 4. הצינור (בלי PDF ובלי API - זו הצעה, לא פרסום)
     print(f"בונה הצעה '{name}' (מגבלת זמן {TL} שניות)...")
-    rc, out = (0, io.open(os.path.join(odir, "engine.log"), encoding="utf-8").read()) if reuse else sh([sys.executable, "engine.py"], bdir, env, "פותר")
-    io.open(os.path.join(odir, "engine.log"), "w", encoding="utf-8").write(out)
+    if reuse: rc, out = 0, io.open(os.path.join(odir, "engine.log"), encoding="utf-8").read()
+    else:   # הלוג נכתב תוך כדי ריצה (out/engine.log) - אפשר לראות את ההתקדמות לפני שהפותר מסיים
+        with io.open(os.path.join(odir, "engine.log"), "w", encoding="utf-8") as _lf:
+            rc = subprocess.run([sys.executable, "-u", "engine.py"], cwd=bdir, env=env, stdout=_lf, stderr=subprocess.STDOUT).returncode
+        out = io.open(os.path.join(odir, "engine.log"), encoding="utf-8").read()
+        print("  פותר: " + " | ".join([l for l in out.strip().split("\n") if l.strip()][-2:]))
+    if reuse: io.open(os.path.join(odir, "engine.log"), "w", encoding="utf-8").write(out)
     if rc != 0 and "INFEASIBLE" not in out:
         print("\n!!! המנוע קרס (לא בעיית אילוצים). הלוג ב-out/engine.log"); print(out[-2000:]); sys.exit(1)
     if rc != 0 or "INFEASIBLE" in out or "MODEL_INVALID" in out:

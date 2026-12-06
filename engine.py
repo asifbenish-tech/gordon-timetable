@@ -1250,11 +1250,32 @@ if os.environ.get("EXTRA"):
     print(f"EXTRA: {os.environ['EXTRA']} הוחל")
 m.Minimize(OBJ_E + OBJ_H + 6000*sum(_sp_pen) - 1500*sum(_tln_tue) - 120*sum(_HOMEHALF) + STAB*sum(_stab) + sum(EXTRA_OBJ))
 sol=cp_model.CpSolver()
-import os as _os
+import os as _os, threading as _thr, time as _time
 sol.parameters.max_time_in_seconds=float(_os.environ.get("TL","150"))
-sol.parameters.num_workers=int(_os.environ.get("WORKERS","8"))
+# עובדים = מספר הליבות (8 עובדים על 4 ליבות = כל אחד בחצי מהירות). WORKERS=<n> לשינוי
+sol.parameters.num_workers=int(_os.environ.get("WORKERS",str(max(4,_os.cpu_count() or 4))))
 sol.parameters.random_seed=7
-st=sol.Solve(m)
+# ---- התקדמות + עצירה כשאין שיפור (STALL שניות בלי פתרון טוב יותר; 0 = עד TL) ----
+class _Prog(cp_model.CpSolverSolutionCallback):
+    def __init__(self): super().__init__(); self.best=None; self.t_best=0.0; self.n=0
+    def on_solution_callback(self):
+        _o=self.objective_value; self.n+=1
+        if self.best is None or _o<self.best-0.5:
+            self.best=_o; self.t_best=self.wall_time
+            _h=sum(self.value(v) for v in empty.values())
+            print(f"  פתרון #{self.n}: אחרי {self.wall_time:.0f} שנ' · חוסרים ביסודי {_h} · ציון {_o:.0f} · גבול תחתון {self.best_objective_bound:.0f}",flush=True)
+_prog=_Prog(); _STALL=float(_os.environ.get("STALL","300")); _done=[False]
+def _watch():
+    _t0=_time.time()
+    while not _done[0]:
+        _time.sleep(3)
+        if _STALL and _prog.best is not None and (_time.time()-_t0)-_prog.t_best>_STALL:
+            print(f"  אין שיפור {_STALL:.0f} שנ' - עוצר (הפתרון הטוב נמצא אחרי {_prog.t_best:.0f} שנ')",flush=True)
+            sol.stop_search(); break
+_thr.Thread(target=_watch,daemon=True).start()
+_t_solve=_time.time()
+st=sol.Solve(m,_prog); _done[0]=True
+print(f"זמן פותר: {_time.time()-_t_solve:.0f} שנ' · {_prog.n} פתרונות · עובדים {sol.parameters.num_workers}")
 print("status:", sol.StatusName(st))
 
 if st in (cp_model.OPTIMAL,cp_model.FEASIBLE):
