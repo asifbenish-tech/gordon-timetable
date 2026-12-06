@@ -182,6 +182,7 @@ details.plan td,details.plan th{font-size:.8rem;padding:.28rem .5rem}
 }
 /* סימוני הצעה: היה ← נהיה (פעילים רק כשיש DATA.diff) */
 td.chg{outline:2px solid #B3261E;outline-offset:-2px}
+td.flagged{background:#FDE7E4 !important} .flag{display:block;font-size:.7rem;font-weight:700;color:#B3261E}
 td.chg.src-y{outline-color:#2E7D32}
 td .was{display:block;color:#B3261E;font-size:.68rem;text-decoration:line-through}
 td.src-y .was{color:#2E7D32}
@@ -661,6 +662,7 @@ function cellHtml(c,info,extraCls,cls,key){
   if(c.s) inner+='<span class="s">'+c.s+'</span>';
   if(c.co) inner+='<span class="co">'+c.co+'</span>';
   if(c.away) inner+='<span class="aw">'+info.home+' בחוץ: '+c.away+'</span>';
+  if(c.flag){ inner+='<span class="flag">⚠ '+c.flag+'</span>'; extraCls=(extraCls||"")+' flagged'; }
   if(cls&&key&&PINS().some(p=>p.class===cls&&(p.day+","+p.hour)===key)) extraCls=(extraCls||"")+' pend';
   const dch=(DATA.diff||{})[cls]&&DATA.diff[cls][key];
   if(dch){ inner+='<span class="was">היה: '+dch.was+'</span>'; extraCls=(extraCls||"")+' chg'+(dch.src==="y"?' src-y':''); }

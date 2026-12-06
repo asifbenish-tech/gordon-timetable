@@ -15,6 +15,7 @@
      "overrides": {"hdata": {...}, "data2": {...}, "data": {...}},   עקיפות נתונים (overrides.py)
      "extra":  "extra.py"               אילוצים נוספים בפייתון (רץ בתוך המנוע)
      "access": ["אסיף", "דאפי"]         מי נכנס/ת ללוח ההצעה (לפי ת"ז); בלי השדה - כל מי שנכנס ללוח הרגיל
+     "subst":  {"absent":..,"release":..,"replace":..}   החלפה ישירה בלי לפתור מחדש (ראו subst.py)
    }
    הפלט ב-proposals/<שם>/out/: viewer.html (עם סימוני היה ← נהיה), impact.txt
    (היקף ההשפעה: תאים, כיתות, מורים), sol_*.json, אקסל עם גיליון "שינויים".
@@ -120,9 +121,17 @@ def main():
         print("מריץ אבחון (הרפיה אחת בכל פעם)...")
         rc2, out2 = sh([sys.executable, "diagnose.py", "45"], bdir, env); print(out2[-3000:])
         sys.exit(1)
-    for script, label in (("fill2.py", "ממלא חורים"), ("checks.py", "בדיקות"), ("outGAPS.py", "אקסל")):
+    for script, label in (("fill2.py", "ממלא חורים"), ("checks.py", "בדיקות")):
         rc, o = sh([sys.executable, script], bdir, env, label)
         if rc != 0: print(o[-1500:]); sys.exit(1)
+    if cfg.get("subst"):   # החלפה ישירה בלי לפתור מחדש (subst.py): אחרי הבדיקות, לפני האקסל והלוח
+        json.dump(cfg["subst"], io.open(os.path.join(bdir, "_subst.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        env["SUBST"] = "_subst.json"
+        rc, o = sh([sys.executable, "subst.py"], bdir, env, "החלפות")
+        if rc != 0: print(o[-1500:]); sys.exit(1)
+        shutil.copy2(os.path.join(bdir, "subst_report.txt"), os.path.join(odir, "subst_report.txt"))
+    rc, o = sh([sys.executable, "outGAPS.py"], bdir, env, "אקסל")
+    if rc != 0: print(o[-1500:]); sys.exit(1)
     env["PROP_BASE"] = base_viewer; env["PROP_TITLE"] = cfg.get("title", name); env["PROP_BANNER"] = cfg.get("banner", "הצעה - לא מפורסם")
     if mid_viewer: env["PROP_MID"] = mid_viewer
     if cfg.get("access"): env["PROP_ACCESS"] = ",".join(cfg["access"])   # כניסה לפי ת"ז רק לשמות האלה

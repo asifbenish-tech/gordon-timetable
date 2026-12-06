@@ -52,6 +52,9 @@ def _home_busy(hr, c, d, h):
     a = away_map(hr).get(f"{d},{h}")
     return a or None
 
+# הצעה עם החלפה ישירה (subst.py): תאים בלי מורה ותאים שבהם המורה שנכנס/ה אינו/ה פנוי/ה
+try: FLAGS = json.load(io.open("_flags.json", encoding="utf-8"))
+except Exception: FLAGS = {}
 elem={}
 for c in CLASSES:
     cells={}
@@ -77,6 +80,9 @@ for c in CLASSES:
             # לא לדרוס סימון קיים בתא (חצי כיתה בתל"ן וכד') - להוסיף אליו
             _pco = "+ " + PINAT_TEACHER
             cell["co"] = (cell["co"] + " · " + _pco) if cell.get("co") else _pco
+        _fl = FLAGS.get(c, {}).get(k)
+        if t == "חסר מורה": cell["t"] = "חסר מורה"; cell["k"] = "hole"; cell["s"] = (_fl or {}).get("msg", "")
+        elif _fl and _fl["kind"] == "conflict": cell["flag"] = _fl["msg"]
         cells[k]=cell
     _ED={"ה דני":3,"ה תניה":0,"ו אורנה":2,"ו שרית":1}
     if c in _ED:
