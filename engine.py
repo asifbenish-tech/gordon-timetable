@@ -101,8 +101,8 @@ for _t,_maxd in MAXDAYS.items():
                 if (c,(d,h),_t) in x: m.Add(x[(c,(d,h),_t)]<=b)
     m.Add(sum(_dv)<=_maxd)
 
-CIR_MON=[t for t in ["דני","אינס","דניאל","תמיר","אלי","נעמי","תניה","דליה","אנה"] if t not in ABSENT]
-CIR_TUE=[t for t in ["אסיף","פנינה","יערה","אורנה","גלית","שרית","לייה","מירי","אביטל"] if t not in ABSENT]
+CIR_MON=[t for t in ["דני","אינס","דניאל","תמיר","אלי","נעמי","תניה","דליה","אנה"]+CIRCLE_ADD.get("שני",[]) if t not in ABSENT]
+CIR_TUE=[t for t in ["אסיף","פנינה","יערה","אורנה","גלית","שרית","לייה","מירי","אביטל"]+CIRCLE_ADD.get("שלישי",[]) if t not in ABSENT]
 # NIHUL: מ-data2 (import *)
 blkh={}
 for tag,d in (("m",1),("u",2)):
