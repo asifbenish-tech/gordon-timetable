@@ -92,6 +92,8 @@ def diff(rows_db):
             ov["data"].setdefault("QUOTA", {})[t] = {c: ec.get(c) for c in set(ec) | set(b["elem_classes"])}   # None = הכיתה יורדת
         for key, tab, sec in (("jun_cap", "CAP", "hdata"), ("maxq", "MAXQ2", "data2"), ("quota", "QUOTA_FILE", "data2")):
             if (r.get(key) or None) != (b.get(key) or None): ov[sec].setdefault(tab, {})[t] = r.get(key) or None
+        _ua = sorted(r.get("unavail") or []); _ub = sorted(b["unavail"] or [])   # שעות חסומות (UNAVAIL2) - היה חסר כאן
+        if _ua != _ub: ov["data2"].setdefault("UNAVAIL2", {})[t] = [[int(z) for z in u.split(",")] for u in _ua] or None
         tc = clean_tc(r.get("tcons"))
         if norm(tc) != norm(clean_tc(b["tcons"])): ov["data2"].setdefault("TCONS", {})[t] = tc or None
         if b["side"] != "jun" and (r.get("maxdays") or None) != (b["maxdays"] or None): ov["data2"].setdefault("MAXDAYS", {})[t] = r.get("maxdays") or None
