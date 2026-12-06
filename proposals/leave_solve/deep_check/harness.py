@@ -48,6 +48,8 @@ for _c in CLASSES:
     _in=m.NewBoolVar(f"zmin2_{_c}")
     m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
 '''}
+# ---- zvim: like zvi, but only Monday 1-2 (his two hours with הילה in ח גלית) ----
+S["zvim"] = dict(S["zvi"]); S["zvim"]["ov"] = {"data2": {"FIXED_FREE": {"צבי": [[1, 1], [1, 2]]}, "ELEM_POOL": {"צבי": [2, "*"]}, "MAXQ2": {"צבי": 7}}}
 # ---- hh: חגית / הילית up to 2 regular hours each, only where and when they already teach תל"ן ----
 S["hh"] = {"ov": {"data2": {"ELEM_POOL": {"חגית": [2, "*"], "הילית": [2, "*"]}}},
            "pre": 'MIN2_SKIP_EXTRA = {"חגית", "הילית"}\n',
