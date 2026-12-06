@@ -16,6 +16,7 @@
      "extra":  "extra.py"               אילוצים נוספים בפייתון (רץ בתוך המנוע)
      "access": ["אסיף", "דאפי"]         מי נכנס/ת ללוח ההצעה (לפי ת"ז); בלי השדה - כל מי שנכנס ללוח הרגיל
      "subst":  {"absent":..,"release":..,"replace":..}   החלפה ישירה בלי לפתור מחדש (ראו subst.py)
+     "warm":   "<תיקייה בהצעה>"   נקודת התחלה לפותר (sol_J.json + sol_hat_model.json) במקום המפורסם
    }
    הפלט ב-proposals/<שם>/out/: viewer.html (עם סימוני היה ← נהיה), impact.txt
    (היקף ההשפעה: תאים, כיתות, מורים), sol_*.json, אקסל עם גיליון "שינויים".
@@ -109,6 +110,11 @@ def main():
         fz = cfg.get(key)
         if fz is True: env[envk] = "1"
         elif fz: shutil.copy2(os.path.join(pdir, fz), os.path.join(bdir, tmp)); env[envk] = tmp
+    if cfg.get("warm") and not reuse:   # רמז לפותר מפתרון קודם של ההצעה (מהיר וטוב יותר משחזור מהמפורסם)
+        wd = os.path.join(pdir, cfg["warm"])
+        for a, b in (("sol_J.json", "sol_J.json"), ("sol_hat_model.json", "sol_hat.json")):
+            if os.path.exists(os.path.join(wd, a)): shutil.copy2(os.path.join(wd, a), os.path.join(bdir, b))
+        print(f"warm: נקודת התחלה מ-{cfg['warm']}")
     if cfg.get("pins"):
         json.dump(cfg["pins"], io.open(os.path.join(bdir, "_pins.json"), "w", encoding="utf-8"), ensure_ascii=False); env["PINS"] = "_pins.json"
     if cfg.get("overrides"):

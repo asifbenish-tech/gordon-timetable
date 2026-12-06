@@ -89,3 +89,9 @@ _yt += [x[(c, s2, 'תל"ן')] for c in CLASSES if "יעל" in TLN_PAIR.get(c, ()
 _yt += [alef_sub[("יעל", c, s2)] for c in ALEF for s2 in NONFRI if s2[0] == 4 and ("יעל", c, s2) in alef_sub]
 m.Add(sum(_yt) <= 4)
 for _k in [k for k in hf if k[2] == "חגית" and k[1][0] not in (0, 1, 2, 3)]: m.Add(hf[_k] == 0)
+
+# ---- מרים: שיעור אחד עובר מחמישי לראשון (המנהל 06.12) - בחמישי עד 6 שעות, בראשון לפחות 3 (יסודי + חטיבה) ----
+def _mir_day(_d):
+    return [x[k] for k in x if k[2] == "מרים" and k[1][0] == _d] + [hx[k] for k in hx if k[3] == "מרים" and k[1][0] == _d]
+m.Add(sum(_mir_day(4)) <= 6)
+m.Add(sum(_mir_day(0)) >= 3)

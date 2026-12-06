@@ -388,5 +388,9 @@
    "value": 1
   }
  ],
- "extra": "extra.py"
+ "extra": "extra.py",
+ "warm": "warm",
+ "env": {
+  "WORKERS": "8"
+ }
 }

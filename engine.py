@@ -1251,7 +1251,7 @@ m.Minimize(OBJ_E + OBJ_H + 6000*sum(_sp_pen) - 1500*sum(_tln_tue) - 120*sum(_HOM
 sol=cp_model.CpSolver()
 import os as _os
 sol.parameters.max_time_in_seconds=float(_os.environ.get("TL","150"))
-sol.parameters.num_workers=8
+sol.parameters.num_workers=int(_os.environ.get("WORKERS","8"))
 sol.parameters.random_seed=7
 st=sol.Solve(m)
 print("status:", sol.StatusName(st))
