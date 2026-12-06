@@ -29,7 +29,7 @@ BLOCK={t:blk(t) for t in set(list(QUOTA)+list(POOL))}
 ALEF=["א אנה","א פנינה"]
 def tb(c):
     b=set()
-    subs_c = ["חגית","הילית","יפעת"] if c in ALEF else list(TLN_PAIR[c])
+    subs_c = (["חגית"]+list(ALEF_SUBS)) if c in ALEF else list(TLN_PAIR[c])
     for sub in subs_c:
         for dn in TLN_OFF2[sub]:
             for h in range(1,9): b.add((DIDX[dn],h))
@@ -272,24 +272,23 @@ for t,q in MAXQ2.items():
 alef_sub={}
 for c in ALEF:
     for s2 in NONFRI:
-        for sub in ("הילית","יפעת"):
+        for sub in ALEF_SUBS:
             alef_sub[(sub,c,s2)]=m.NewBoolVar(f"as_{sub}_{c}_{s2}")
 for c in ALEF:
     for s2 in NONFRI:
         k=(c,s2,'תל"ן')
-        tot=sum(alef_sub[(sub,c,s2)] for sub in ("הילית","יפעת"))
+        tot=sum(alef_sub[(sub,c,s2)] for sub in ALEF_SUBS)
         if k in x: m.Add(tot==x[k])          # בכל שעת תל"ן בדיוק אחת מהן
         else: m.Add(tot==0)
-    for sub in ("הילית","יפעת"):             # כל אחת בשעה אחת בדיוק
-        m.Add(sum(alef_sub[(sub,c,s2)] for s2 in NONFRI)==1)
+    for sub in ALEF_SUBS:                    # כל אחת - מספר השעות שלה (ALEF_SUBS, ברירת מחדל 1)
+        m.Add(sum(alef_sub[(sub,c,s2)] for s2 in NONFRI)==ALEF_SUBS[sub])
 
 subs=collections.defaultdict(list)
 for c in CLASSES:
     _p = ["חגית"] if c in ALEF else list(TLN_PAIR[c])
     for sub in _p: subs[sub].append(c)
 # הילית ויפעת בשכבת א: שעה אחת כל אחת - מטופל בנפרד למטה
-HL_CLASSES=[c for c in CLASSES if "הילית" in TLN_PAIR[c] and c not in ALEF]
-YF_CLASSES=[c for c in CLASSES if "יפעת" in TLN_PAIR[c] and c not in ALEF]
+_SUB_BASE={sub:[c for c in CLASSES if sub in TLN_PAIR[c] and c not in ALEF] for sub in ALEF_SUBS}
 for s in NONFRI:
     for t in set(list(rem)+list(POOL)):
         if t=='תל"ן': continue
@@ -300,7 +299,7 @@ for s in NONFRI:
         v=[x[(c,s,'תל"ן')] for c in cs if (c,s,'תל"ן') in x]
         if v: m.Add(sum(v)<=1)
     # הילית: כיתות רגילות + לכל היותר אחת מכיתות א באותה שעה
-    for sub,base in (("הילית",HL_CLASSES),("יפעת",YF_CLASSES)):
+    for sub,base in _SUB_BASE.items():
         vv=[x[(c,s,'תל"ן')] for c in base if (c,s,'תל"ן') in x]
         aa=[alef_sub[(sub,c,s)] for c in ALEF if (sub,c,s) in alef_sub]
         if vv or aa: m.Add(sum(vv)+sum(aa)<=1)
@@ -325,7 +324,7 @@ for c in CLASSES:
 # שעה "מלאה": שתי מורות תל"ן, כל אחת עם חצי כיתה.
 # שעה "חצויה": מורת תל"ן אחת עם חצי כיתה, החצי השני בשיעור רגיל עם מורה אחר/ת.
 # לכל כיתה: 2*מלאות + חצויות = 4 יחידות-חצי (כלומר שעתיים תל"ן לכל תלמיד).
-TLN_T=["יעל","חגית","הילית","יפעת"]
+TLN_T=list(TLN_HOURS)
 TLN_Q=TLN_HOURS     # מכסות קבועות - לא יורדות (data2)
 def _tfree(u,s):
     if DAY_NAMES[s[0]] in TLN_OFF2[u]: return False
@@ -350,9 +349,10 @@ for c in CLASSES:
     if c in ALEF:
         if full: m.Add(sum(full)==2)                # כיתות א: חגית שעתיים + משלימה
     else:
-        for u in TLN_PAIR[c]:                       # שעתיים מכל מורת תל"ן של הכיתה
+        if c in TLN_SOLO and full: m.Add(sum(full)==0)   # מורה אחת: אין שעה מלאה
+        for u in TLN_PAIR[c]:                       # שעתיים מכל מורת תל"ן של הכיתה (מורה יחידה: 4 חצאים)
             hu=[hf[(c,s,u)] for s in NONFRI if (c,s,u) in hf]
-            m.Add(sum(full)+sum(hu)==2)
+            m.Add(sum(full)+sum(hu)==(4 if c in TLN_SOLO else 2))
     if halves:                                      # שעה חצויה = אין תל"ן מלא באותה שעה
         for s in NONFRI:
             _h2=[hf[(c,s,u)] for u in TLN_PAIR.get(c,()) if (c,s,u) in hf]
@@ -379,7 +379,7 @@ def _full_h(u):
 _TLN_TOT={}
 for u in TLN_T:
     hv=[hf[k] for k in hf if k[2]==u]
-    av=[alef_sub[(u,c,s2)] for c in ALEF for s2 in NONFRI if (u,c,s2) in alef_sub] if u in ("הילית","יפעת") else []
+    av=[alef_sub[(u,c,s2)] for c in ALEF for s2 in NONFRI if (u,c,s2) in alef_sub] if u in ALEF_SUBS else []
     _TLN_TOT[u]=_full_h(u)+hv+av
     m.Add(sum(_TLN_TOT[u])==TLN_Q[u])
 for s in NONFRI:                                    # מורת תל"ן - בכיתה אחת בכל רגע
@@ -387,7 +387,7 @@ for s in NONFRI:                                    # מורת תל"ן - בכי�
         v=[hf[(c,s,u)] for c in CLASSES if (c,s,u) in hf]
         v+=[x[(c,s,'תל"ן')] for c in CLASSES if (c,s,'תל"ן') in x and c not in ALEF and u in TLN_PAIR.get(c,())]
         if u=="חגית": v+=[x[(c,s,'תל"ן')] for c in ALEF if (c,s,'תל"ן') in x]
-        if u in ("הילית","יפעת"): v+=[alef_sub[(u,c,s)] for c in ALEF if (u,c,s) in alef_sub]
+        if u in ALEF_SUBS: v+=[alef_sub[(u,c,s)] for c in ALEF if (u,c,s) in alef_sub]
         if len(v)>1: m.Add(sum(v)<=1)
 # ---- תל"ן: שעתיים מלאות רצופות, בלי פיצול חצי-כיתה ----
 # כל כיתה של יעל מקבלת אותה כבלוק של שעתיים רצופות - חוץ מ-ד אינס, שבה
@@ -396,7 +396,7 @@ for s in NONFRI:                                    # מורת תל"ן - בכי�
 # בשעות 1-2 / 3-4 / 5-6. ה תניה מקובעת לשני; שאר הימים לבחירת הפותר.
 TLN_FIXED_DAY={"ה תניה":1}                                     # כיתה -> יום קבוע
 TLN_FULL_CONSEC=[c for c in CLASSES
-                 if "יעל" in TLN_PAIR.get(c,()) and c!="ד אינס"]   # שעתיים רצוף
+                 if "יעל" in TLN_PAIR.get(c,()) and c!="ד אינס" and c not in TLN_SOLO]   # שעתיים רצוף
 for _cf,_df in list(TLN_FIXED_DAY.items())+[(c,None) for c in TLN_FULL_CONSEC]:
     if _df is not None:
         for _s in NONFRI:
@@ -1157,14 +1157,7 @@ for _c in CLASSES:
 # עידוד תל"ן בשלישי אחה"צ - יפעת יכולה לכסות את שעות המחסור
 _tln_tue=[x[(c,(2,h),'תל"ן')] for c in CLASSES for h in (3,4,5,6)
           if (c,(2,h),'תל"ן') in x]
-_YS=[hf[k] for k in hf if k[2]=="יעל" and k[1][0]==0]
-_YS+=[x[(c,(0,h),'תל"ן')] for c in CLASSES if "יעל" in TLN_PAIR.get(c,())
-      for h in range(1,DAY_HOURS[0]+1) if (c,(0,h),'תל"ן') in x]
-m.Add(sum(_YS)==0)                                  # יעל: לא מלמדת בראשון
-_YW=[hf[k] for k in hf if k[2]=="יעל" and k[1][0]==3]
-_YW+=[x[(c,(3,h),'תל"ן')] for c in CLASSES if "יעל" in TLN_PAIR.get(c,())
-      for h in range(1,DAY_HOURS[3]+1) if (c,(3,h),'תל"ן') in x]
-m.Add(sum(_YW)==0)                                  # יעל: רביעי -> חמישי
+# יעל: ראשון ורביעי - ב-data2.TLN_DAYS_OFF (היה כאן קבוע)
 for _d5 in range(5):                                # יפעת: יום עבודה 0 או 3-6 שעות
     _fd=[v for k,v in hf.items() if k[2]=="יפעת" and k[1][0]==_d5]
     _fd+=[x[(c,(_d5,h),'תל"ן')] for c in CLASSES if c not in ALEF and "יפעת" in TLN_PAIR.get(c,())
@@ -1282,7 +1275,7 @@ if st in (cp_model.OPTIMAL,cp_model.FEASIBLE):
             k=(c,s2,'תל"ן')
             if k in x and sol.Value(x[k]):
                 if c in ALEF:
-                    other=[sub for sub in ("הילית","יפעת") if sol.Value(alef_sub[(sub,c,s2)])]
+                    other=[sub for sub in ALEF_SUBS if sol.Value(alef_sub[(sub,c,s2)])]
                     tlnmap[f"{c}|{s2[0]},{s2[1]}"]="חגית + "+(other[0] if other else "?")
                 else:
                     tlnmap[f"{c}|{s2[0]},{s2[1]}"]=" + ".join(TLN_PAIR[c])

@@ -78,3 +78,10 @@ m.Add(sum(_id) <= 1)
 
 # ---- המורים החדשים/המגדילים יחד: עד 30 שעות בכיתות (בלי 4 שעות המגמה של ניר) - המנהל 06.12 ----
 m.Add(sum(x[k] for k in x if k[2] in ("טלי", "ניר", "ליאת", "ענבל")) <= 30)
+
+# ---- תל"ן אחרי יפעת: יעל בחמישי - השעתיים שהיו לה + עוד שעתיים לכל היותר; חגית - רק בימים שהיא כבר בבית הספר + רביעי ----
+_yt = [v for k, v in hf.items() if k[2] == "יעל" and k[1][0] == 4]
+_yt += [x[(c, s2, 'תל"ן')] for c in CLASSES if "יעל" in TLN_PAIR.get(c, ()) for s2 in NONFRI if s2[0] == 4 and (c, s2, 'תל"ן') in x]
+_yt += [alef_sub[("יעל", c, s2)] for c in ALEF for s2 in NONFRI if s2[0] == 4 and ("יעל", c, s2) in alef_sub]
+m.Add(sum(_yt) <= 4)
+for _k in [k for k in hf if k[2] == "חגית" and k[1][0] not in (0, 1, 2, 3)]: m.Add(hf[_k] == 0)
