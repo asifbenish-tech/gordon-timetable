@@ -1,0 +1,138 @@
+# ---- proposals/leave_solve/extra.py ----
+# אילוצים להצעת leave_solve (רץ בתוך engine.py, עם כל משתני המודל)
+
+# ---- יפעת: מחנכת ב אביטל וגם מורת תל"ן - לא בשני המקומות באותה שעה ----
+for _s in NONFRI:
+    _reg = [x[k] for k in x if k[2] == "יפעת" and k[1] == _s]
+    _tl = [v for k, v in hf.items() if k[2] == "יפעת" and k[1] == _s]
+    _tl += [x[(c, _s, 'תל"ן')] for c in CLASSES if c not in ALEF and "יפעת" in TLN_PAIR.get(c, ()) and (c, _s, 'תל"ן') in x]
+    _tl += [alef_sub[("יפעת", c, _s)] for c in ALEF if ("יפעת", c, _s) in alef_sub]
+    if _reg and _tl: m.Add(sum(_reg) + sum(_tl) <= 1)
+
+# ---- צופיה: בדיוק שעתיים אנגלית בכל כיתת ג ----
+for _c in ("ג לייה", "ג דליה", "ג דניאל"):
+    _v = [x[(_c, s, "צופיה")] for s in NONFRI if (_c, s, "צופיה") in x]
+    m.Add(sum(_v) == 2)
+
+# ---- שרית: יוצאת מו אורנה (השעתיים שלה עוברות לכיתתה) ----
+for _k in [k for k in x if k[2] == "שרית" and k[0] == "ו אורנה"]: m.Add(x[_k] == 0)
+
+# ---- ליאת: רביעי + עוד יום אחד לכל היותר ----
+_ld = []
+for _d in (0, 1, 2, 4):
+    _b = m.NewBoolVar(f"liat_d{_d}"); _ld.append(_b)
+    for _k in [k for k in x if k[2] == "ליאת" and k[1][0] == _d]: m.Add(x[_k] <= _b)
+m.Add(sum(_ld) <= 1)
+# 06.12: אם ליאת עובדת - אחד מהיומיים הוא רביעי (יום אחר רק יחד עם רביעי)
+_lw = m.NewBoolVar("liat_wed")
+for _k in [k for k in x if k[2] == "ליאת" and k[1][0] == 3]: m.Add(x[_k] <= _lw)
+for _b in _ld: m.Add(_b <= _lw)
+
+# ---- ניר: שלישי (מגמה) + עד יומיים נוספים; בכל כיתה שהוא נכנס אליה - לפחות שעתיים ----
+_nd = []
+for _d in (0, 1, 3, 4):
+    _b = m.NewBoolVar(f"nir_d{_d}"); _nd.append(_b)
+    for _k in [k for k in x if k[2] == "ניר" and k[1][0] == _d]: m.Add(x[_k] <= _b)
+m.Add(sum(_nd) <= 2)
+for _c in CLASSES:
+    _v = [x[k] for k in x if k[2] == "ניר" and k[0] == _c]
+    if _v:
+        _u = m.NewBoolVar(f"nir_in_{_c}")
+        m.Add(sum(_v) >= 2).OnlyEnforceIf(_u); m.Add(sum(_v) == 0).OnlyEnforceIf(_u.Not())
+
+# ---- עדיף שמורה ילמד כמה שיותר שעות באותה כיתה: קנס על כל כיתה נוספת למורה שאינו המחנך ----
+_POOLT = set(POOL) | {"מרים", "דניאל", "יערה"}
+for _t in sorted(_POOLT):
+    for _c in CLASSES:
+        if HOMEROOM.get(_c) == _t: continue
+        _v = [x[k] for k in x if k[2] == _t and k[0] == _c]
+        if not _v: continue
+        _u = m.NewBoolVar(f"use_{_t}_{_c}")
+        for _vv in _v: m.Add(_vv <= _u)
+        EXTRA_OBJ.append(250 * _u)
+
+# ---- טלי: עדיפה בב אביטל (מכירה את הכיתה) ----
+EXTRA_OBJ += [-150 * x[k] for k in x if k[2] == "טלי" and k[0] == "ב אביטל"]
+
+# ---- מרים / חטיבה (כללי הצעת מרים v5): אין שעה שמינית; כיתות ז מסיימות בשלישי בש6 ----
+for _k in hfree:
+    if _k[1][1] == 8 and _k[1][0] < 5: m.Add(hfree[_k] == 1)
+for _c in ("ז אלי", "ז נעמי"):
+    for _h in (7, 8):
+        if (_c, (2, _h)) in hfree: m.Add(hfree[(_c, (2, _h))] == 1)
+print("leave_solve extra: יפעת תל\"ן/כיתה, צופיה 2 בכל ג, שרית, ליאת, ניר, ריכוז שעות, טלי בב אביטל, מרים")
+
+# ---- שרית: 14 שעות בכיתתה (כולל שישי) = 12 שיש לה היום + השעתיים מו אורנה ----
+_fx = sum(1 for (c, s), t in fixed.items() if t == "שרית" and c == "ו שרית")
+_sv = sum(x[k] for k in x if k[2] == "שרית" and k[0] == "ו שרית")
+_sh = m.NewIntVar(0, 14, "sarit_short"); m.Add(_sv + _sh >= 14 - _fx)
+EXTRA_OBJ.append(3000 * _sh)        # רך וחזק
+
+# ---- פינת חי: אבי לא נשאר לבד עם כיתה - בשעות פינת החי תמיד יש מורה ----
+from data import PINAT_CHAI as _PC
+for (_c, _s) in _PC:
+    if (_c, _s) in empty: m.Add(empty[(_c, _s)] == 0)
+
+# ---- ענבל גרוס (חדשה): בחמישי רק בא אנה; ועוד יום אחד לכל היותר (באחת מארבע הכיתות שלה) ----
+for _k in [k for k in x if k[2] == "ענבל" and k[1][0] == 4 and k[0] != "א אנה"]: m.Add(x[_k] == 0)
+_id = []
+for _d in (0, 1, 2, 3):
+    _b = m.NewBoolVar(f"inbal_d{_d}"); _id.append(_b)
+    for _k in [k for k in x if k[2] == "ענבל" and k[1][0] == _d]: m.Add(x[_k] <= _b)
+m.Add(sum(_id) <= 1)
+
+# ---- המורים החדשים/המגדילים יחד: עד 40 שעות בכיתות (בלי 4 שעות המגמה של ניר) - המנהל 06.12 ----
+# טלי: 8 השעות שהיו לה נשארות במקומן ואינן נספרות ב-30 - רק השעות שנוספות לה (המנהל 06.12)
+_TALI_OLD = [('ב אביטל', 1, 2), ('ב אביטל', 1, 4), ('ב אביטל', 2, 4), ('ב אביטל', 2, 5), ('ב יערה', 1, 3), ('ב יערה', 1, 6), ('ב יערה', 2, 3), ('ב יערה', 2, 6)]
+for (_c, _d, _h) in _TALI_OLD:
+    if (_c, (_d, _h), "טלי") in x: m.Add(x[(_c, (_d, _h), "טלי")] == 1)
+m.Add(sum(x[k] for k in x if k[2] in ("טלי", "ניר", "ליאת", "ענבל")) - len(_TALI_OLD) <= 40)   # 06.12: הוגדל מ-30 ל-40
+
+# ---- תל"ן אחרי יפעת: יעל בחמישי - השעתיים שהיו לה + עוד שעתיים לכל היותר; חגית - רק בימים שהיא כבר בבית הספר + רביעי ----
+_yt = [v for k, v in hf.items() if k[2] == "יעל" and k[1][0] == 4]
+_yt += [x[(c, s2, 'תל"ן')] for c in CLASSES if "יעל" in TLN_PAIR.get(c, ()) for s2 in NONFRI if s2[0] == 4 and (c, s2, 'תל"ן') in x]
+_yt += [alef_sub[("יעל", c, s2)] for c in ALEF for s2 in NONFRI if s2[0] == 4 and ("יעל", c, s2) in alef_sub]
+m.Add(sum(_yt) <= 4)
+for _k in [k for k in hf if k[2] == "חגית" and k[1][0] not in (0, 1, 2, 3)]: m.Add(hf[_k] == 0)
+
+# ---- מרים: שיעור אחד עובר מחמישי לראשון (המנהל 06.12) - בחמישי עד 6 שעות, בראשון לפחות 3 (יסודי + חטיבה) ----
+def _mir_day(_d):
+    return [x[k] for k in x if k[2] == "מרים" and k[1][0] == _d] + [hx[k] for k in hx if k[3] == "מרים" and k[1][0] == _d]
+m.Add(sum(_mir_day(4)) <= 6)
+m.Add(sum(_mir_day(0)) >= 3)
+
+# ---- לפחות שעתיים בכיתה (המנהל 06.12): מורה שנכנס/ת לכיתה שאינה כיתתו/ה - 0 או לפחות 2 שעות בשבוע ----
+# חוץ מספורט (מכסה קבועה לכל כיתה), משחקי חשיבה (FIXED_LESSONS) ותל"ן.
+_MIN2_SKIP = {"פאני", "חסן", 'תל"ן'} | {t for (t, _l) in FIXED_LESSONS.values()} | set(globals().get("MIN2_SKIP_EXTRA", ()))
+_nm2 = 0
+for _c in CLASSES:
+    for _t in sorted(allowed[_c]):
+        if _t in _MIN2_SKIP or _t == HOMEROOM.get(_c): continue
+        _v = [x[(_c, s2, _t)] for s2 in NONFRI if (_c, s2, _t) in x]
+        if len(_v) < 2:
+            for _vv in _v: m.Add(_vv == 0)
+            continue
+        _in = m.NewBoolVar(f"min2_{_t}_{_c}")
+        m.Add(sum(_v) >= 2).OnlyEnforceIf(_in); m.Add(sum(_v) == 0).OnlyEnforceIf(_in.Not()); _nm2 += 1
+print(f"לפחות שעתיים בכיתה: {_nm2} זוגות מורה-כיתה")
+
+
+# ---- ניסוי צבי: עד 2 שעות רגילות ביסודי, רק בשעות שבהן הצטרף להילה; לפחות שעתיים בכיתה (כולל משחקי חשיבה) ----
+_zr=[x[k] for k in x if k[2]=="צבי" and (k[0],k[1]) not in FIXED_LESSONS]
+m.Add(sum(_zr)<=2)
+for _c in CLASSES:
+    _v=[x[k] for k in x if k[2]=="צבי" and k[0]==_c and (k[0],k[1]) not in FIXED_LESSONS]
+    if not _v: continue
+    if any(t2=="צבי" and c2==_c for (c2,s2),(t2,l2) in FIXED_LESSONS.items()): continue
+    _in=m.NewBoolVar(f"zmin2_{_c}")
+    m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
+
+m.Add(_sh==0)   # ניסוי: שרית 14 בכיתתה - קשיח
+
+import json as _j9, io as _i9
+_dr9 = _j9.load(_i9.open("_draft_J.json", encoding="utf-8"))
+_cnt9 = collections.Counter(t for c in _dr9 for k, t in _dr9[c].items() if t and not k.startswith("5,"))
+for _t9, _n9 in _cnt9.items():
+    if _t9 in ('תל"ן', "טלי", "ליאת", "ניר", "ענבל", "צבי"): continue
+    _v9 = [x[k] for k in x if k[2] == _t9]
+    if _v9: m.Add(sum(_v9) >= _n9)
