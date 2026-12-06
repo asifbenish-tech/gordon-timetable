@@ -4,6 +4,7 @@
    קלט: SUBST=<json>   {"absent":  {"<מורה>": "<סיבה>"},              -> התאים שלו/ה: "חסר מורה"
                          "release": [{"teacher","classes","reason"}],   -> מורה שמשתחרר/ת מכיתות
                          "replace": [{"from","to","classes","slots"?}],  -> מי נכנס/ת במקום
+                         "set": [{"class","day","hour","teacher","reason"?}],  -> תא בודד (לפני ההחלפות)
                          "co_remove": ["anna|2,1", ...]}  -> שעות "מקבילה" של צופיה (co_zofia3.json) שמתבטלות
    סדר: release, replace, absent. כל מה שלא הוחלף נשאר "חסר מורה" עם הסיבה.
    פלט: sol_J.json ו-tln_map.json מעודכנים, _flags.json (תא -> סיבה, ללוח), subst_report.txt.
@@ -47,8 +48,16 @@ for r in CFG.get("release", []):
                 S[c][K(d, h)] = HOLE; flag(c, K(d, h), "hole", r["reason"])
                 log.append(f"שחרור  {c} | {DAY_NAMES[d]} ש{h}: {r['teacher']} ← חסר מורה ({r['reason']})")
 
-# 2. החלפה: מי נכנס/ת במקום (באותם תאים בדיוק)
 changed = []        # (כיתה, d, h, המורה החדש/ה)
+# 1ב. תא בודד: מי מלמד/ת בו (או "חסר מורה" עם סיבה)
+for r in CFG.get("set", []):
+    c, d, h, t = r["class"], r["day"], r["hour"], r["teacher"]
+    old = S[c].get(K(d, h)); S[c][K(d, h)] = t
+    if t == HOLE: flag(c, K(d, h), "hole", r.get("reason", ""))
+    else: changed.append((c, d, h, t))
+    log.append(f"תא     {c} | {DAY_NAMES[d]} ש{h}: {old} ← {t}" + (f" ({r['reason']})" if r.get("reason") else ""))
+
+# 2. החלפה: מי נכנס/ת במקום (באותם תאים בדיוק)
 for r in CFG.get("replace", []):
     for c in r["classes"]:
         for d, h in SLOTS:
