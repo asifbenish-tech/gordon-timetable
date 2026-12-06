@@ -67,3 +67,11 @@ EXTRA_OBJ.append(3000 * _sh)        # רך וחזק
 from data import PINAT_CHAI as _PC
 for (_c, _s) in _PC:
     if (_c, _s) in empty: m.Add(empty[(_c, _s)] == 0)
+
+# ---- ענבל גרוס (חדשה): בחמישי רק בא אנה; ועוד יום אחד לכל היותר (באחת מארבע הכיתות שלה) ----
+for _k in [k for k in x if k[2] == "ענבל" and k[1][0] == 4 and k[0] != "א אנה"]: m.Add(x[_k] == 0)
+_id = []
+for _d in (0, 1, 2, 3):
+    _b = m.NewBoolVar(f"inbal_d{_d}"); _id.append(_b)
+    for _k in [k for k in x if k[2] == "ענבל" and k[1][0] == _d]: m.Add(x[_k] <= _b)
+m.Add(sum(_id) <= 1)
