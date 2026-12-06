@@ -149,7 +149,9 @@ def main():
     if rc != 0: print(o[-1500:]); sys.exit(1)
     env["PROP_BASE"] = base_viewer; env["PROP_TITLE"] = cfg.get("title", name); env["PROP_BANNER"] = cfg.get("banner", "הצעה - לא מפורסם")
     if mid_viewer: env["PROP_MID"] = mid_viewer
-    if cfg.get("access"): env["PROP_ACCESS"] = ",".join(cfg["access"])   # כניסה לפי ת"ז רק לשמות האלה
+    if cfg.get("access"): env["PROP_ACCESS"] = ",".join(cfg["access"])
+    if cfg.get("base_name"): env["PROP_BASE_NAME"] = cfg["base_name"]   # שם הגרסה המפורסמת בבורר הגרסאות
+    if cfg.get("rules_doc"): env["PROP_RULES"] = json.dumps(cfg["rules_doc"], ensure_ascii=False)   # לשונית "אילוצים"   # כניסה לפי ת"ז רק לשמות האלה
     rc, o = sh([sys.executable, "make_viewer.py"], bdir, env, "לוח")
     if rc != 0: print(o[-1500:]); sys.exit(1)
 

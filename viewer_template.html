@@ -196,10 +196,11 @@ td.src-y .was{color:#6A1B9A}
 button.pinb{border:1px solid var(--line);background:var(--surface);border-radius:.5rem;padding:.25rem .6rem;font:.82rem Heebo;cursor:pointer;margin:.15rem}
 td.pend{outline:2px dashed #7A4DB8;outline-offset:-2px}
 #pinsbtn{border:1px solid #7A4DB8;background:#F3EEFA;color:#3E2A66;border-radius:.5rem;padding:.25rem .7rem;font:700 .85rem Heebo;cursor:pointer;margin-inline-start:.4rem}
+#verpick{font:.8rem Heebo;margin-inline-start:.5rem;padding:.15rem .4rem;border:1px solid var(--line);border-radius:.5rem;background:var(--surface);color:inherit}
 #propbanner{background:#FFF4E0;border:1px solid #E0B060;border-radius:.5rem;padding:.1rem .5rem;font-size:.8rem;margin-inline-start:.4rem}
 </style>
 <header>
-  <h1>לוח גורדון <small id="stamp"></small><span id="propbanner" hidden></span></h1>
+  <h1>לוח גורדון <small id="stamp"></small><span id="propbanner" hidden></span><select id="verpick" hidden title="איזו גרסה של המערכות מוצגת"></select></h1>
   <nav id="tabs" role="tablist">
     <button data-v="elem" aria-pressed="true">יסודי א׳–ו׳</button>
     <button data-v="jun" aria-pressed="false">חטיבה ז׳–ט׳</button>
@@ -1473,6 +1474,22 @@ if(DATA.prop){   // לוח של הצעה: כותרת, סרט וסימוני שי
   const pb=document.getElementById("propbanner"); if(pb){pb.textContent=DATA.prop.banner||"הצעה"; pb.hidden=false;}
   const dl=document.getElementById("difflegend"); if(dl) dl.style.display="flex";
   if(DATA.prop.title) document.title=DATA.prop.title;
+  // בורר גרסאות: הגרסה בעבודה (עם סימוני שינוי) מול המפורסמת (כפי שהמורים רואים)
+  const vp=document.getElementById("verpick");
+  if(vp&&DATA.alt&&DATA.versions){
+    const CUR={}; Object.keys(DATA.alt).forEach(k=>CUR[k]=DATA[k]);
+    const KEEP={diff:DATA.diff,tdiff:DATA.tdiff};
+    vp.innerHTML=DATA.versions.map(v=>'<option value="'+v.id+'">'+v.name+'</option>').join("");
+    vp.hidden=false;
+    vp.onchange=()=>{
+      const alt=vp.value==="alt", src=alt?DATA.alt:CUR;
+      Object.keys(src).forEach(k=>DATA[k]=src[k]);
+      DATA.diff=alt?{}:KEEP.diff; DATA.tdiff=alt?{}:KEEP.tdiff;
+      if(pb){ pb.textContent=alt?"המערכת המפורסמת":(DATA.prop.banner||"הצעה"); }
+      const dl2=document.getElementById("difflegend"); if(dl2) dl2.style.display=alt?"none":"flex";
+      render();
+    };
+  }
 }
 (async function(){
   if(!Object.keys(ACCESS).length&&!USERS_API){render();return;}
