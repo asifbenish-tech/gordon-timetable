@@ -1135,12 +1135,14 @@ function teacherGrid(t){
     (summ?'<div class="tsumwrap">'+summ+'</div>':'')+'</section>';
 }
 // ---------- אילוצי מורים: המסך המשותף (Artifact עם מסד נתונים) - מקום אחד, נשמר לאורך זמן ----------
-const CONS_URL="https://claude.ai/artifact/F1AcPPXAzjHFV9njpQRwiX";
+// אילוצים ומשרה נערכים בניהול הצוות (gordon-users) - מקום אחד, משותף ללוח (מאגר tcons). #p=<uid> פותח איש צוות
+const CONS_URL="https://asifbenish-tech.github.io/gordon-users/";
+const uidOf=n=>"t_"+[...new TextEncoder().encode(n)].map(b=>b.toString(16).padStart(2,"0")).join("");
 function consView(){
   const n=Object.keys(DATA.cons||{}).length;
-  return '<section class="card"><h2>⚙ אילוצי מורים</h2><div class="sub">ימים חופשיים, שעות חסומות, כללים אישיים והערות לכל מורה - נערכים במסך משותף שנשמר בשרת, זמין מכל מחשב, ומוזן לבניית המערכות הבאה.</div>'+
-    '<p><a class="pinb" href="'+CONS_URL+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700">פתיחת מסך אילוצי המורים ↗</a></p>'+
-    '<div class="note">מה שרץ היום ('+n+' מורים) מופיע בלשונית "צוות – ניצול ואילוצים". שינוי במסך נכנס למערכת רק דרך הצעה ואישור.</div></section>';
+  return '<section class="card"><h2>⚙ אילוצי מורים</h2><div class="sub">ימים חופשיים, שעות חסומות, משרה, כללים אישיים והערות לכל מורה - נערכים בניהול הצוות, במקום אחד המשותף ללוח ולאפליקציות. שם רואים גם את המערכת השבועית של כל איש צוות.</div>'+
+    '<p><a class="pinb" href="'+CONS_URL+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700">פתיחת ניהול הצוות ↗</a></p>'+
+    '<div class="note">מה שרץ היום ('+n+' מורים) מופיע בלשונית "צוות – ניצול ואילוצים" (✏️ ליד כל שם פותח אותו בניהול הצוות). שינוי באילוצים נכנס למערכת רק דרך הצעה ואישור.</div></section>';
 }
 function staffView(){
   const TR={}; DATA.trules.forEach(r=>{TR[r.t]=r;});
@@ -1149,7 +1151,8 @@ function staffView(){
     seen.add(t);
     const r=TR[t]||{off:"—",subj:""};
     const cls=u?(u.left<0?"over":(u.left===0?"full":"")):"";
-    return '<tr><td class="name">'+FN(t)+'</td>'+
+    const ed=(USER&&USER.r==="admin")?' <a href="'+CONS_URL+'#p='+uidOf(t)+'" target="_blank" rel="noopener" title="אילוצים ומשרה בניהול הצוות" style="text-decoration:none">✏️</a>':'';
+    return '<tr><td class="name">'+FN(t)+ed+'</td>'+
       '<td>'+(r.off||"—")+'</td>'+
       '<td style="text-align:right">'+(r.subj||"")+'</td>'+
       (u?['ye','ch','tl','mg'].map(k=>'<td class="num">'+(u[k]||"")+'</td>').join("")+
