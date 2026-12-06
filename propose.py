@@ -65,14 +65,23 @@ def main():
     pdir = os.path.join(ROOT, "proposals", name)
     cfg = load_cfg(name)
     bdir = os.path.join(pdir, "build"); odir = os.path.join(pdir, "out")
-    shutil.rmtree(bdir, ignore_errors=True); os.makedirs(bdir); os.makedirs(odir, exist_ok=True)
+    # REUSE=1: לא לפתור מחדש - משתמשים בפתרון שכבר בתיקיית build (אחרי תיקון קוד בשלבים שאחרי הפותר).
+    # קובצי הקוד (.py/.html) מתרעננים מהריפו; קובצי הפתרון נשארים כפי שהם.
+    reuse = os.environ.get("REUSE") == "1" and os.path.exists(os.path.join(bdir, "sol_J.json"))
+    if reuse:
+        for f in os.listdir(ROOT):
+            if f.endswith((".py", ".html")) and os.path.isfile(os.path.join(ROOT, f)): shutil.copy2(os.path.join(ROOT, f), os.path.join(bdir, f))
+        print("REUSE: משתמש בפתרון הקיים ב-build (בלי פותר ובלי מילוי)")
+    else:
+        shutil.rmtree(bdir, ignore_errors=True); os.makedirs(bdir)
+    os.makedirs(odir, exist_ok=True)
 
     # 1. עותק נקי של הריפו (קבצים במעקב, בלי PDF) + קלטים מקומיים שאינם בגיט
-    files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True).stdout.decode("utf-8").split("\0")
+    files = [] if reuse else subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True).stdout.decode("utf-8").split("\0")
     for f in files:
         if not f or f.endswith(".pdf") or f.startswith(("proposals/", "attic/")): continue
         dst = os.path.join(bdir, f); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy2(os.path.join(ROOT, f), dst)
-    for f in ("ids_local.json", "app_data"):
+    for f in (() if reuse else ("ids_local.json", "app_data")):
         src = os.path.join(ROOT, f)
         if os.path.isdir(src): shutil.copytree(src, os.path.join(bdir, f))
         elif os.path.exists(src): shutil.copy2(src, os.path.join(bdir, f))
@@ -111,7 +120,7 @@ def main():
 
     # 4. הצינור (בלי PDF ובלי API - זו הצעה, לא פרסום)
     print(f"בונה הצעה '{name}' (מגבלת זמן {TL} שניות)...")
-    rc, out = sh([sys.executable, "engine.py"], bdir, env, "פותר")
+    rc, out = (0, io.open(os.path.join(odir, "engine.log"), encoding="utf-8").read()) if reuse else sh([sys.executable, "engine.py"], bdir, env, "פותר")
     io.open(os.path.join(odir, "engine.log"), "w", encoding="utf-8").write(out)
     if rc != 0 and "INFEASIBLE" not in out:
         print("\n!!! המנוע קרס (לא בעיית אילוצים). הלוג ב-out/engine.log"); print(out[-2000:]); sys.exit(1)
@@ -121,7 +130,7 @@ def main():
         print("מריץ אבחון (הרפיה אחת בכל פעם)...")
         rc2, out2 = sh([sys.executable, "diagnose.py", "45"], bdir, env); print(out2[-3000:])
         sys.exit(1)
-    for script, label in (("fill2.py", "ממלא חורים"), ("checks.py", "בדיקות")):
+    for script, label in ((() if reuse else (("fill2.py", "ממלא חורים"),)) + (("checks.py", "בדיקות"),)):
         rc, o = sh([sys.executable, script], bdir, env, label)
         if rc != 0: print(o[-1500:]); sys.exit(1)
     if cfg.get("subst"):   # החלפה ישירה בלי לפתור מחדש (subst.py): אחרי הבדיקות, לפני האקסל והלוח

@@ -57,8 +57,13 @@ for _c in ("ז אלי", "ז נעמי"):
         if (_c, (2, _h)) in hfree: m.Add(hfree[(_c, (2, _h))] == 1)
 print("leave_solve extra: יפעת תל\"ן/כיתה, צופיה 2 בכל ג, שרית, ליאת, ניר, ריכוז שעות, טלי בב אביטל, מרים")
 
-# ---- שרית: 20 שעות בכיתתה (כולל שישי) - השעתיים מו אורנה עוברות אליה ----
+# ---- שרית: 14 שעות בכיתתה (כולל שישי) = 12 שיש לה היום + השעתיים מו אורנה ----
 _fx = sum(1 for (c, s), t in fixed.items() if t == "שרית" and c == "ו שרית")
 _sv = sum(x[k] for k in x if k[2] == "שרית" and k[0] == "ו שרית")
-_sh = m.NewIntVar(0, 20, "sarit_short"); m.Add(_sv + _sh >= 20 - _fx)
-EXTRA_OBJ.append(3000 * _sh)        # רך וחזק: כמה שיותר קרוב ל-20 (20 בדיוק אינו פתיר)
+_sh = m.NewIntVar(0, 14, "sarit_short"); m.Add(_sv + _sh >= 14 - _fx)
+EXTRA_OBJ.append(3000 * _sh)        # רך וחזק
+
+# ---- פינת חי: אבי לא נשאר לבד עם כיתה - בשעות פינת החי תמיד יש מורה ----
+from data import PINAT_CHAI as _PC
+for (_c, _s) in _PC:
+    if (_c, _s) in empty: m.Add(empty[(_c, _s)] == 0)

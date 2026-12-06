@@ -2,7 +2,7 @@
 """checks.py — סוללת בדיקות אוטומטית. רצה אחרי כל פתרון; נכשלת בקול אם כלל הופר."""
 import io, json, collections, sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-from data2 import CLASSES, SLOTS, DAY_NAMES, DAYS_OFF2, HOMEROOM, FRIDAY_TEACHER
+from data2 import CLASSES, SLOTS, DAY_NAMES, DAYS_OFF2, HOMEROOM, FRIDAY_TEACHER, QUOTA
 from hdata import HCLASSES, HSLOTS, HDAY, GRADE, NEED, HOFF, OVR
 
 S = json.load(io.open("sol_J.json", encoding="utf-8"))
