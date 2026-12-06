@@ -2,7 +2,7 @@
 """checks.py — סוללת בדיקות אוטומטית. רצה אחרי כל פתרון; נכשלת בקול אם כלל הופר."""
 import io, json, collections, sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-from data2 import CLASSES, SLOTS, DAY_NAMES, DAYS_OFF2, HOMEROOM, FRIDAY_TEACHER, QUOTA
+from data2 import CLASSES, SLOTS, DAY_NAMES, DAYS_OFF2, HOMEROOM, FRIDAY_TEACHER, QUOTA, ELEM_POOL, TLN_HOURS
 from hdata import HCLASSES, HSLOTS, HDAY, GRADE, NEED, HOFF, OVR
 
 S = json.load(io.open("sol_J.json", encoding="utf-8"))
@@ -58,10 +58,16 @@ for (c, h), t in FRI_SWAP.items():
     if S[c][f"5,{h}"] != t:
         errors.append(f"החלפת שישי חסרה: {c} ש{h} אמור להיות {t}")
 
-# 5. מורות תל"ן לא בכיתות
+# 5. מורות תל"ן לא בכיתות (מורה בלי שעות תל"ן בהצעה - למשל יפעת כמחנכת - היא מורה רגילה)
+_TLN5 = {t for t in ("יעל", "חגית", "יפעת", "הילית") if TLN_HOURS.get(t, 1)} | {"מאמי"}
+def _pool5(t):
+    v = ELEM_POOL.get(t)
+    if not v: return set()
+    return set(CLASSES) if v[1] == "*" else (set(v[1]) if isinstance(v[1], (list, tuple)) else {c for c in CLASSES if c[0] in v[1]})
 for c in CLASSES:
     for (d, h) in SLOTS:
-        if S[c][f"{d},{h}"] in ("יעל", "חגית", "יפעת", "הילית", "מאמי") and c not in QUOTA.get(S[c][f"{d},{h}"], {}):   # מורת תל"ן שהיא גם מורה בכיתה (QUOTA) - מותר
+        _t5 = S[c][f"{d},{h}"]
+        if _t5 in _TLN5 and c not in QUOTA.get(_t5, {}) and c not in _pool5(_t5):   # מורת תל"ן שהיא גם מורה בכיתה (QUOTA / ELEM_POOL) - מותר
             errors.append(f'{S[c][f"{d},{h}"]} (תל"ן) בכיתה {c}')
 
 # 6. קבצי הצד (הצטרפות מורה לשיעור של מורה אחר/ת, ותל"ן חצוי) מול הפתרון.

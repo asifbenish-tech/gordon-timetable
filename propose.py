@@ -100,6 +100,12 @@ def main():
         mid_viewer = os.path.join(bo, "viewer.html")
         print(f"בסיס: הצעה '{base}' (ההגדרות שלה יורשות: עקיפות, כללים כבויים, נעילות, אילוצים)")
 
+    if cfg.get("stab_from"):   # יציבות מול פתרון שמור בתיקיית ההצעה (למשל הטיוטה שהמנהל כבר ראה) - לשנות ממנו כמה שפחות
+        sd = os.path.join(pdir, cfg["stab_from"])
+        for a, b in (("sol_J.json", "baseline_J.json"), ("sol_hat_model.json", "baseline_hat.json"), ("tln_map.json", "baseline_tln.json"), ("co_zofia3.json", "baseline_co.json")):
+            if os.path.exists(os.path.join(sd, a)): shutil.copy2(os.path.join(sd, a), os.path.join(bdir, b))
+        print(f"יציבות מול: {cfg['stab_from']}")
+
     # 3. סביבה למנוע
     env = dict(os.environ); env.update({k: str(v) for k, v in cfg.get("env", {}).items()}); env["TL"] = TL; env["NODIAG"] = "1"
     if cfg.get("rules_off"): env["RULES_OFF"] = ",".join(cfg["rules_off"])
@@ -206,6 +212,11 @@ def main():
         bo = os.path.join(ROOT, "proposals", base, "out")   # להשוואה: הפלט המוצג של הבסיס (לא תוויות המודל)
         bJ = json.load(io.open(os.path.join(bo, "sol_J.json"), encoding="utf-8")); bH = json.load(io.open(os.path.join(bo, "sol_hat.json"), encoding="utf-8"))
         l2, _ = report(f"מול הבסיס (הצעה '{base}')", bJ, bH); lines += [""] + l2
+    if cfg.get("stab_from") and os.path.exists(os.path.join(pdir, cfg["stab_from"], "sol_hat.json")):   # מול הגרסה שהמנהל כבר ראה
+        sd = os.path.join(pdir, cfg["stab_from"])
+        l3, _ = report(f"מול הגרסה הקודמת ({cfg['stab_from']})", json.load(io.open(os.path.join(sd, "sol_J.json"), encoding="utf-8")),
+                       json.load(io.open(os.path.join(sd, "sol_hat.json"), encoding="utf-8")))
+        lines += [""] + l3
     text = "\n".join(lines)
     io.open(os.path.join(odir, "impact.txt"), "w", encoding="utf-8").write(text)
     print("\n" + "\n".join(lines[:4]) + f"\n  (הרשימה המלאה ב-out/impact.txt)")

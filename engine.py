@@ -67,6 +67,9 @@ for t,q in rem.items():
     for c in q: allowed[c].add(t)
 for t,(cap,cls) in POOL.items():
     for c in cls: allowed[c].add(t)
+if PE_SWAP:   # data2: פאני וחסן יכולים להחליף כיתות (כל כיתה עם הספורט שלה)
+    for c in CLASSES:
+        if rem.get("חסן",{}).get(c,0)+rem.get("פאני",{}).get(c,0)>0: allowed[c]|={"חסן","פאני"}
 
 x={}
 for c in CLASSES:
@@ -89,7 +92,13 @@ if ZOFIA_CO and ("א פנינה",(2,6),"צופיה") in x: m.Add(x[("א פנינ
 for t in ("חסן","פאני"):
     for c in CLASSES:
         v=[x[(c,s,t)] for s in NONFRI if (c,s,t) in x]
-        if v: m.Add(sum(v)==rem.get(t,{}).get(c,0))
+        if v and not PE_SWAP: m.Add(sum(v)==rem.get(t,{}).get(c,0))
+if PE_SWAP:   # כל כיתה - אותו מספר שעות ספורט; כל מורה - אותו סך שעות
+    for c in CLASSES:
+        v=[x[(c,s,t)] for t in ("חסן","פאני") for s in NONFRI if (c,s,t) in x]
+        if v: m.Add(sum(v)==rem.get("חסן",{}).get(c,0)+rem.get("פאני",{}).get(c,0))
+    for t in ("חסן","פאני"):
+        m.Add(sum(x[(c,s,t)] for c in CLASSES for s in NONFRI if (c,s,t) in x)==sum(rem.get(t,{}).values()))
 
 # מגבלות ימי עבודה (MAXDAYS ב-data2 - אותו מקור גם ל-fill2)
 for _t,_maxd in MAXDAYS.items():
@@ -437,7 +446,7 @@ for _kh in [k for k in hf if k[0]=="ד אינס"]:
 for (_fc,_fs),(_ft,_flbl) in FIXED_LESSONS.items():
     if (_fc,_fs,_ft) in x: m.Add(x[(_fc,_fs,_ft)]==1)
 for _ft in {t for (t,_l) in FIXED_LESSONS.values()}:
-    for _k in [k for k in x if k[2]==_ft and (k[0],k[1]) not in FIXED_LESSONS]:
+    for _k in [k for k in x if k[2]==_ft and (k[0],k[1]) not in FIXED_LESSONS and k[1] not in FIXED_FREE.get(_ft,())]:   # FIXED_FREE: data2
         m.Add(x[_k]==0)
 
 # שני ש2: דניאל עובר לה דני במקום אנה, ומרים נכנסת במקומו לג דניאל
@@ -1371,7 +1380,8 @@ if st in (cp_model.OPTIMAL,cp_model.FEASIBLE):
     ZVI_HILA=[("ח גלית",(1,1)),("ח גלית",(1,2)),
               ("ט תמיר",(2,2)),("ט תמיר",(2,6)),("ט אסיף",(2,4))]
     _zho={f"{_c}|{_s[0]},{_s[1]}":"צבי" for (_c,_s) in ZVI_HILA
-          if out[_c].get(f"{_s[0]},{_s[1]}","").endswith("– הילה")}   # רק אם באמת השיעור של הילה נשאר שם
+          if out[_c].get(f"{_s[0]},{_s[1]}","").endswith("– הילה")   # רק אם באמת השיעור של הילה נשאר שם
+          and not any(sol.Value(_v9) for (_c9,_s9,_t9),_v9 in x.items() if _t9=="צבי" and _s9==_s)}   # ולא כשהוא מלמד אז ביסודי (FIXED_FREE)
     io.open("zvi_hila.json","w",encoding="utf-8").write(json.dumps(_zho,ensure_ascii=False))
     _tjo=[{"day":ss[0],"hour":ss[1],"subj":sj} for (ss,sj),b in tjS.items() if sol.Value(b)]
     io.open("tj.json","w",encoding="utf-8").write(json.dumps(_tjo,ensure_ascii=False))

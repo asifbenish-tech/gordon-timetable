@@ -114,3 +114,23 @@ for _c in CLASSES:
         _in = m.NewBoolVar(f"min2_{_t}_{_c}")
         m.Add(sum(_v) >= 2).OnlyEnforceIf(_in); m.Add(sum(_v) == 0).OnlyEnforceIf(_in.Not()); _nm2 += 1
 print(f"לפחות שעתיים בכיתה: {_nm2} זוגות מורה-כיתה")
+
+# ==== בדיקת עומק 06.12 (אושר ע"י המנהל): מעברים בתוך הבית + צבי + פאני/חסן (ראו deep_check/README.md) ====
+# ---- צבי: עד 2 שעות רגילות ביסודי, רק בשעות שבהן הצטרף להילה (FIXED_FREE); לפחות שעתיים בכיתה (כולל משחקי חשיבה) ----
+if FIXED_FREE.get("צבי"):
+    m.Add(sum(x[k] for k in x if k[2]=="צבי" and (k[0],k[1]) not in FIXED_LESSONS)<=2)
+    for _c in CLASSES:
+        _v=[x[k] for k in x if k[2]=="צבי" and k[0]==_c and (k[0],k[1]) not in FIXED_LESSONS]
+        if not _v or any(t2=="צבי" and c2==_c for (c2,s2),(t2,l2) in FIXED_LESSONS.items()): continue
+        _in=m.NewBoolVar(f"zmin2_{_c}")
+        m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
+# ---- שרית: 14 שעות בכיתתה - קשיח ----
+m.Add(_sh==0)
+# ---- אף מורה לא מלמד/ת פחות שעות מבגרסה הקודמת (baseline_J = הטיוטה, stab_from) - בלי שעות משרה לא מנוצלות ----
+import json as _j9, io as _i9
+_dr9=_j9.load(_i9.open("baseline_J.json",encoding="utf-8"))
+_cnt9=collections.Counter(t for c in _dr9 for k,t in _dr9[c].items() if t and not k.startswith("5,"))
+for _t9,_n9 in _cnt9.items():
+    if _t9 in ('תל"ן',"טלי","ליאת","ניר","ענבל","צבי"): continue
+    _v9=[x[k] for k in x if k[2]==_t9]
+    if _v9: m.Add(sum(_v9)>=_n9)
