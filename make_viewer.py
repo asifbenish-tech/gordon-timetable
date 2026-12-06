@@ -617,6 +617,15 @@ if _os.environ.get("PROP_BASE"):
                 _oldm=_TM.get(_t,{}).get(_key,"")
                 if _new!=_oldm: _src="y"; _old=_oldm
             _tdiff.setdefault(_t,{})[_key]={"was":_old or "—","src":_src}
+    # התנגשויות (subst.py): גם במערכת האישית של המורה - כתום במקום ירוק, עם הסיבה
+    for _cls,_m in FLAGS.items():
+        for _key,_f in _m.items():
+            if _f.get("kind")!="conflict": continue
+            _c=data["elem"].get(_cls,{}).get("cells",{}).get(_key,{})
+            _who={_c.get("t","")}
+            if _c.get("k")=="tln": _who|=set(_c.get("t","").split(" · ")[-1].split(" + "))
+            for _t in _who & set(data["teachers"]):
+                if _t in _f["msg"]: _tdiff.setdefault(_t,{}).setdefault(_key,{})["bad"]=_f["msg"]
     data["diff"]=_diff; data["tdiff"]=_tdiff
     data["prop"]={"title":_os.environ.get("PROP_TITLE",""),"banner":_os.environ.get("PROP_BANNER","הצעה")}
     print(f"הצעה: {sum(len(v) for v in _diff.values())} תאים שונים ב-{len(_diff)} כיתות, {len(_tdiff)} מורים")
@@ -656,7 +665,7 @@ def _teachers_sheet(xlsx="מערכות שעות.xlsx"):
                 c=ws.cell(row=_r+1+h,column=2+d,value=per.get((d,h),"")); c.alignment=_CEN; c.border=_BO
                 if per.get((d,h)) and sed_only.get((d,h)): c.fill=_SED
                 if f"{d},{h}" in tdf:
-                    c.fill=_CHG; c.comment=Comment("היה: "+tdf[f"{d},{h}"]["was"],"הצעה")
+                    _q=tdf[f"{d},{h}"]; c.fill=_CHG; c.comment=Comment(("היה: "+_q["was"] if "was" in _q else "")+(("\n⚠ "+_q["bad"]) if _q.get("bad") else ""),"הצעה")
         # מתחת למערכת: כמה שעות בכל כיתה (ובחטיבה - גם לפי מקצוע)
         import collections as _co
         _bycls=_co.Counter(); _bysub=_co.defaultdict(_co.Counter); _other=_co.Counter()

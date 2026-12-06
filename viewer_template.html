@@ -182,14 +182,17 @@ details.plan td,details.plan th{font-size:.8rem;padding:.28rem .5rem}
 }
 /* סימוני הצעה: היה ← נהיה (פעילים רק כשיש DATA.diff) */
 td.chg{outline:2px solid #B3261E;outline-offset:-2px}
-td.flagged{background:#FDE7E4 !important} .flag{display:block;font-size:.7rem;font-weight:700;color:#B3261E}
-td.chg.src-y{outline-color:#2E7D32}
+td.chg-ok{background:#DCF2DF !important;outline-color:#2E7D32}
+td.flagged{background:#FFE3C2 !important;outline:2px solid #E65100;outline-offset:-2px} .flag{display:block;font-size:.7rem;font-weight:700;color:#B4510A}
+td.miss{background:#F7C6C1 !important;outline:2px solid #B3261E;outline-offset:-2px;color:#7A1A12}
+td.chg.src-y{outline-color:#6A1B9A}
 td .was{display:block;color:#B3261E;font-size:.68rem;text-decoration:line-through}
-td.src-y .was{color:#2E7D32}
-.chgsum{margin-top:.4rem;font-size:.82rem;color:var(--muted)} .chgsum b{color:#B3261E} .chgsum b.y{color:#2E7D32}
+td.src-y .was{color:#6A1B9A}
+.chgsum{margin-top:.4rem;font-size:.82rem;color:var(--muted)} .chgsum b{color:#B3261E} .chgsum b.y{color:#6A1B9A}
 #difflegend{display:none;gap:1rem;font-size:.78rem;color:var(--muted);margin-top:.4rem}
 #difflegend i{display:inline-block;width:.9rem;height:.9rem;border:2px solid #B3261E;border-radius:.2rem;vertical-align:middle;margin-inline-end:.3rem}
-#difflegend i.y{border-color:#2E7D32}
+#difflegend i.y{border-color:#6A1B9A}
+#difflegend i.ok{background:#DCF2DF;border-color:#2E7D32} #difflegend i.bad{background:#FFE3C2;border-color:#E65100} #difflegend i.miss{background:#F7C6C1;border-color:#B3261E}
 button.pinb{border:1px solid var(--line);background:var(--surface);border-radius:.5rem;padding:.25rem .6rem;font:.82rem Heebo;cursor:pointer;margin:.15rem}
 td.pend{outline:2px dashed #7A4DB8;outline-offset:-2px}
 #pinsbtn{border:1px solid #7A4DB8;background:#F3EEFA;color:#3E2A66;border-radius:.5rem;padding:.25rem .7rem;font:700 .85rem Heebo;cursor:pointer;margin-inline-start:.4rem}
@@ -218,7 +221,7 @@ td.pend{outline:2px dashed #7A4DB8;outline-offset:-2px}
     </span>
   </nav>
   <div id="chips"></div>
-  <div id="difflegend"><span><i></i> שונה בהצעה זו (היה ← נהיה)</span><span><i class="y"></i> שונה בהצעת ההמשך</span></div>
+  <div id="difflegend"><span><i class="ok"></i> שינוי תקין</span><span><i class="bad"></i> שינוי שמתנגש במשהו (⚠ הסיבה)</span><span><i class="miss"></i> חסר מורה</span><span><i class="y"></i> שונה בהצעת ההמשך</span></div>
   <div id="legend">
     <span><i style="background:var(--home)"></i> מחנך/ת</span>
     <span><i style="background:var(--tln)"></i> תל״ן</span>
@@ -663,9 +666,10 @@ function cellHtml(c,info,extraCls,cls,key){
   if(c.co) inner+='<span class="co">'+c.co+'</span>';
   if(c.away) inner+='<span class="aw">'+info.home+' בחוץ: '+c.away+'</span>';
   if(c.flag){ inner+='<span class="flag">⚠ '+c.flag+'</span>'; extraCls=(extraCls||"")+' flagged'; }
+  else if(DATA.prop&&c.t==="חסר מורה") extraCls=(extraCls||"")+' miss';
   if(cls&&key&&PINS().some(p=>p.class===cls&&(p.day+","+p.hour)===key)) extraCls=(extraCls||"")+' pend';
   const dch=(DATA.diff||{})[cls]&&DATA.diff[cls][key];
-  if(dch){ inner+='<span class="was">היה: '+dch.was+'</span>'; extraCls=(extraCls||"")+' chg'+(dch.src==="y"?' src-y':''); }
+  if(dch){ inner+='<span class="was">היה: '+dch.was+'</span>'; extraCls=(extraCls||"")+' chg'+(dch.src==="y"?' src-y':'')+((c.flag||c.t==="חסר מורה")?'':' chg-ok'); }
   // כל מנהל/ת מקבל/ת את זה, וכן מי שסומן/ה במפורש (PICKERS ב-gen_access)
   const admin=!!(USER&&(USER.p||USER.r==="admin"));
   const ed=canEditSubj(cls)&&key&&c&&(c.t||c.s)&&c.k!=="off"&&c.k!=="mag";
@@ -1093,7 +1097,10 @@ function teacherGrid(t){
       const key=d+","+h;
       let cls=(per[key]&&sedOnly[key])?'sed':'';
       let inner=(per[key]||'');
-      if(tdf[key]){ cls+=' chg'+(tdf[key].src==="y"?' src-y':''); inner+='<span class="was">היה: '+tdf[key].was+'</span>'; }
+      if(tdf[key]){ const q=tdf[key];
+        if(q.was!==undefined) inner+='<span class="was">היה: '+q.was+'</span>';
+        if(q.bad){ cls+=' flagged'+(q.was!==undefined?' chg':''); inner+='<span class="flag">⚠ '+q.bad+'</span>'; }
+        else cls+=' chg chg-ok'+(q.src==="y"?' src-y':''); }
       rows+='<td'+(cls?(' class="'+cls+'"'):'')+'>'+inner+'</td>';});
     rows+='</tr>';
   }
