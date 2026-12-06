@@ -1264,7 +1264,7 @@ class _Prog(cp_model.CpSolverSolutionCallback):
             self.best=_o; self.t_best=self.wall_time
             _h=sum(self.value(v) for v in empty.values())
             print(f"  פתרון #{self.n}: אחרי {self.wall_time:.0f} שנ' · חוסרים ביסודי {_h} · ציון {_o:.0f} · גבול תחתון {self.best_objective_bound:.0f}",flush=True)
-_prog=_Prog(); _STALL=float(_os.environ.get("STALL","300")); _done=[False]
+_prog=_Prog(); _STALL=float(_os.environ.get("STALL","120")); _done=[False]
 def _watch():
     _t0=_time.time()
     while not _done[0]:
