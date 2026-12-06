@@ -3,7 +3,8 @@
    רץ מתוך propose.py (שדה "subst" בהצעה), אחרי המנוע והבדיקות ולפני האקסל והלוח.
    קלט: SUBST=<json>   {"absent":  {"<מורה>": "<סיבה>"},              -> התאים שלו/ה: "חסר מורה"
                          "release": [{"teacher","classes","reason"}],   -> מורה שמשתחרר/ת מכיתות
-                         "replace": [{"from","to","classes","slots"?}]} -> מי נכנס/ת במקום
+                         "replace": [{"from","to","classes","slots"?}],  -> מי נכנס/ת במקום
+                         "co_remove": ["anna|2,1", ...]}  -> שעות "מקבילה" של צופיה (co_zofia3.json) שמתבטלות
    סדר: release, replace, absent. כל מה שלא הוחלף נשאר "חסר מורה" עם הסיבה.
    פלט: sol_J.json ו-tln_map.json מעודכנים, _flags.json (תא -> סיבה, ללוח), subst_report.txt.
    יסודי בלבד (כרגע כל ההחלפות ביסודי). לא נוגע בשום קובץ של הריפו - רק בתיקיית הבנייה."""
@@ -16,6 +17,9 @@ CFG = json.load(io.open(os.environ["SUBST"], encoding="utf-8"))
 S = json.load(io.open("sol_J.json", encoding="utf-8"))
 H = json.load(io.open("sol_hat.json", encoding="utf-8"))
 TLN = json.load(io.open("tln_map.json", encoding="utf-8"))
+try: CO = json.load(io.open("co_zofia3.json", encoding="utf-8"))   # צופיה מצטרפת לשיעור (מקבילה)
+except Exception: CO = {}
+CO_CLS = {"anna": "א אנה", "pnina": "א פנינה"}
 SED = load_sed()
 K = lambda d, h: f"{d},{h}"
 HOLE = "חסר מורה"
@@ -28,6 +32,12 @@ def flag(c, k, kind, msg):
     if kind == "conflict": f["kind"] = "conflict"
 
 def slot_ok(slots, d, h): return not slots or [d, h] in slots
+
+# 0. שעות מקבילה שמתבטלות (למשל צופיה מובילה לבד כשהמחנכת נעדרת, או עוברת לכיתה אחרת)
+for key in CFG.get("co_remove", []):
+    if CO.pop(key, None) is not None:
+        d, h = map(int, key.split("|")[1].split(","))
+        log.append(f"מקבילה {CO_CLS.get(key.split('|')[0], key)} | {DAY_NAMES[d]} ש{h}: צופיה לא מצטרפת יותר")
 
 # 1. מורה שמשתחרר/ת מכיתות (למשל צופיה עוברת לא אנה): התאים נשארים בלי מורה
 for r in CFG.get("release", []):
@@ -85,6 +95,10 @@ def conflicts(t, c, d, h):
         if t in names: out.append(f'{t} בתל"ן ב{c2}' + (" (חצי הכיתה השני)" if c2 == c else ""))
     for day, dn in CM.items():
         if d == dn and t in SED.get("קבוצת " + day, []) and h in SED.get("מעגלי שיח " + day, []): out.append(f"{t} במפגשה")
+    if t == "צופיה":
+        for key in CO:
+            if key.split("|")[1] == K(d, h) and CO_CLS.get(key.split("|")[0]) != c:
+                out.append(f"צופיה במקבילה ב{CO_CLS.get(key.split('|')[0])}")
     if d == 2 and t in NIHUL and h in SED.get("ישיבת ניהול שלישי", []): out.append(f"{t} בישיבת ניהול")
     return out
 
@@ -94,6 +108,7 @@ for c, d, h, t in changed:
 
 json.dump(S, io.open("sol_J.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 json.dump(TLN, io.open("tln_map.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+json.dump(CO, io.open("co_zofia3.json", "w", encoding="utf-8"), ensure_ascii=False)
 json.dump(flags, io.open("_flags.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 
 # דוח: חוסרים ובעיות, לפי כיתה ושעה
