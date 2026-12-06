@@ -58,7 +58,7 @@ def block(ws, row, title, hours, cell_at):
         c.fill, c.border, c.alignment = WHITE, BOX, MID
     row += 1
     for h in hours:
-        c = ws.cell(row, C0, f"{h}\n {TIME[h]}")
+        c = ws.cell(row, C0, (f"{h}\n {TIME[h]}" if h in TIME else f"{h}"))
         c.font, c.fill, c.border, c.alignment = HEAD, NAVY, BOX, MID
         for d in range(6):
             c = ws.cell(row, C0 + 1 + d, cell_at(d, h) or None)
@@ -140,7 +140,7 @@ def main():
             ev.setdefault((d, h), []).append(f"{head}\n {sub}" if sub else head)
         full = (D.get("full_names") or {}).get(t, t)
         row = block(ws, row, f"מערכת שעות למורה {full}",
-                    [h for h, _ in BELLS],
+                    sorted({h for h, _ in BELLS} | {h for _d, h in ev}),   # כולל שעה 8 כשיש
                     lambda d, h, ev=ev: " / ".join(ev.get((d, h), [])))
 
     bells_sheet(wb)
