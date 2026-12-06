@@ -115,13 +115,20 @@ for c, d, h, t in changed:
     for msg in conflicts(t, c, d, h):
         flag(c, K(d, h), "conflict", msg)
 
+# 4ב. תל"ן של מי שנכנס/ה, מול האילוצים שלה/ו (יום חופש שהשתנה בהצעה וכד')
+for t in sorted({r["to"] for r in CFG.get("replace", [])}):
+    for tk, v in sorted(TLN.items()):
+        c2, k2 = tk.split("|"); d, h = map(int, k2.split(","))
+        if t in v.replace('חצי תל"ן ', "").split(" · ")[0].split(" + ") and DAY_NAMES[d] in DAYS_OFF2.get(t, []):
+            flag(c2, k2, "conflict", f'התל"ן של {t} ביום החופש שלה/ו')
+
 json.dump(S, io.open("sol_J.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 json.dump(TLN, io.open("tln_map.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 json.dump(CO, io.open("co_zofia3.json", "w", encoding="utf-8"), ensure_ascii=False)
 json.dump(flags, io.open("_flags.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 
 # דוח: חוסרים ובעיות, לפי כיתה ושעה
-rep = ["== החלפות ==", *log, "", "== תאים בעייתיים (מורה שנכנס/ה אינו/ה פנוי/ה) =="]
+rep = ["== החלפות ==", *log, "", "== תאים בעייתיים (המורה אינו/ה פנוי/ה) =="]
 ordc = {c: i for i, c in enumerate(CLASSES)}
 items = sorted(((c, k, f) for c, m in flags.items() for k, f in m.items()),
                key=lambda z: (ordc.get(z[0], 99), tuple(map(int, z[1].split(",")))))
