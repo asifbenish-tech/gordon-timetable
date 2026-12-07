@@ -99,5 +99,7 @@ try:
 except Exception:
     PE_BLOCKS={0:[1,2,3], 3:[4,5,6]}
 
+# חריגים לכלל הפיזור (לא יותר מ-2 שעות של אותו מקצוע ביום): {(כיתה, מקצוע, יום): תקרה}. ברירת מחדל: אין
+SPREAD_EXC = {}
 import overrides as _ov; _ov.apply(globals(), "hdata")   # הצעות: OVERRIDES (ראו overrides.py)
 HSLOTS=[(d,h) for d in range(6) for h in range(1,HDAY[d]+1)]   # נגזר מ-HDAY (גם אחרי עקיפה)

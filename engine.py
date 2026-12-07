@@ -961,7 +961,7 @@ for c in HCLASSES:
         if subj in ("מגמות","חינוך גופני"): continue
         for d in range(6):
             v=[hx[(c,(d,h),subj,t)] for h in range(1,HDAY[d]+1) for (sj,t) in pairs[c] if sj==subj and (c,(d,h),subj,t) in hx]
-            if v: m.Add(sum(v)<=2)
+            if v: m.Add(sum(v)<=SPREAD_EXC.get((c,subj,d),2))   # hdata.SPREAD_EXC: חריגים (כיתה, מקצוע, יום) -> תקרה
 # עדיף לסיים מוקדם: קנס על שעות מאוחרות
 late=[]
 for c in HCLASSES:
