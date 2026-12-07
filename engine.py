@@ -140,7 +140,7 @@ for t in ALLC:
     off=DAYS_OFF2.get(t) or OFF2.get(t,[])
     if "שני" in off:   m.Add(v==0)
     if "שלישי" in off: m.Add(v==1)
-m.Add(sum(gm.values())>=8); m.Add(sum(gm.values())<=10)
+m.Add(sum(gm.values())>=CIRCLE_SIZE[0]); m.Add(sum(gm.values())<=CIRCLE_SIZE[1])   # data2.CIRCLE_SIZE: גודל קבוצת שני
 m.Add(gm["נעמי"]==1)     # נעמי בקבוצת שני - פנויה בשלישי 5-6
 JH=["אסיף","אלי","נעמי","גלית","תמיר"]
 m.Add(sum(gm[t] for t in JH)>=1); m.Add(sum(gm[t] for t in JH)<=4)
