@@ -126,14 +126,15 @@ if FIXED_FREE.get("צבי"):
         m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
 # ---- שרית: 14 שעות בכיתתה - קשיח ----
 m.Add(_sh==0)
-# ---- אף מורה לא מלמד/ת פחות שעות מבגרסה הקודמת (baseline_J = הטיוטה, stab_from) - בלי שעות משרה לא מנוצלות ----
+# ---- (רך, 07.12) אף מורה לא מלמד/ת פחות שעות מבגרסה הקודמת (baseline_J = הטיוטה, stab_from) - בלי שעות משרה לא מנוצלות ----
 import json as _j9, io as _i9
 _dr9=_j9.load(_i9.open("baseline_J.json",encoding="utf-8"))
 _cnt9=collections.Counter(t for c in _dr9 for k,t in _dr9[c].items() if t and not k.startswith("5,"))
 for _t9,_n9 in _cnt9.items():
     if _t9 in ('תל"ן',"טלי","ליאת","ניר","ענבל","צבי"): continue
     _v9=[x[k] for k in x if k[2]==_t9]
-    if _v9: m.Add(sum(_v9)>=_n9)
+    if _v9:   # 07.12: רך (היה קשיח) - הטיוטה הקודמת נבנתה כשלייה הייתה בשני מקומות (מעגל + תנ"ך), ולכן אי אפשר לשמור את כל הספירות
+        _lost9=m.NewIntVar(0,_n9,f"lost_{_t9}"); m.Add(sum(_v9)+_lost9>=_n9); EXTRA_OBJ.append(4000*_lost9)
 
 # ---- אופיר (07.12, המנהל): שעה אחת בו אורנה ושעה אחת בו שרית (מגמת חדשנות - פטור מכלל השעתיים) ----
 for _c in ("ו אורנה","ו שרית"):
