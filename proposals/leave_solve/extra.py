@@ -96,7 +96,7 @@ m.Add(sum(_mir_day(0)) >= 3)
 
 # ---- לפחות שעתיים בכיתה (המנהל 06.12): מורה שנכנס/ת לכיתה שאינה כיתתו/ה - 0 או לפחות 2 שעות בשבוע ----
 # חוץ מספורט (מכסה קבועה לכל כיתה), משחקי חשיבה (FIXED_LESSONS) ותל"ן.
-_MIN2_SKIP = {"פאני", "חסן", 'תל"ן', "אופיר", "תמיר"} | {t for (t, _l) in FIXED_LESSONS.values()}
+_MIN2_SKIP = {"פאני", "חסן", 'תל"ן', "אופיר"} | {t for (t, _l) in FIXED_LESSONS.values()}
 _nm2 = 0
 for _c in CLASSES:
     for _t in sorted(allowed[_c]):
@@ -177,7 +177,7 @@ for _k in [k for k in x if k[2]=="יפעת" and k[1][0] not in _pdays("אביט�
 # --- קשיח 3: ה+ו - אין מורה לשעה אחת (חוץ מאופיר: שעה אחת בכל כיתת ו) ---
 for _c in [c for c in CLASSES if c[0] in "הו"]:
     for _t in sorted(allowed[_c]):
-        if _t in ("אופיר","תמיר",'תל"ן') or _t==HOMEROOM.get(_c): continue
+        if _t in ("אופיר",'תל"ן') or _t==HOMEROOM.get(_c): continue
         _v=_cls(_t,_c)
         if not _v: continue
         _in=m.NewBoolVar(f"hv2_{_t}_{_c}"); m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
@@ -216,7 +216,7 @@ _short(sum(_cls("אינס","ד מירי")),6,tag="ines_m"); _short(sum(_cls("א�
 EXTRA_OBJ += [300*x[k] for k in x if k[2]=="יערה" and k[0][0]=="ו"]
 EXTRA_OBJ += [300*x[k] for k in x if k[2]=="אינס" and k[0][0] in "הו"]
 print("מפרט 08.12: הוחל (קשיח + עדיף)")
-# ---- 08.12: תמיר שעה אחת בכל כיתת ו (חריג לכלל "בלי שעה בודדת", כמו אופיר) ----
-for _c in ("ו אורנה","ו שרית"): m.Add(sum(_cls("תמיר",_c))==1)
+# ---- 08.12: תמיר שעתיים בכל כיתת ו ----
+for _c in ("ו אורנה","ו שרית"): m.Add(sum(_cls("תמיר",_c))==2)   # 08.12: שעתיים בכל כיתת ו
 # ---- 08.12: שרית - לא יום שלם עם הכיתה בשני (עדיף עד 4 שעות שם ביום שני) ----
 _sm=m.NewIntVar(0,6,"sarit_mon"); m.Add(sum(x[k] for k in x if k[2]=="שרית" and k[0]=="ו שרית" and k[1][0]==1)-_sm<=4); EXTRA_OBJ.append(1500*_sm)
