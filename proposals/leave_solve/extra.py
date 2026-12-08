@@ -158,7 +158,7 @@ m.Add(sum(x[k] for k in x if k[2]=="לייה" and k[0] not in ("ג לייה","ג
 
 # ==================== מפרט המנהל 08.12 - קשיח: ימים, סדירויות, ה+ו בלי שעה בודדת, תניה+אורנה, ענבל, יפעת. השאר "עדיף" ====================
 import json as _jS, io as _iS
-_PJ=_jS.load(_iS.open("../pub_J.json",encoding="utf-8")); _PH=_jS.load(_iS.open("../pub_hat.json",encoding="utf-8"))
+_PJ=_jS.load(_iS.open("_pub_J.json",encoding="utf-8")); _PH=_jS.load(_iS.open("_pub_hat.json",encoding="utf-8"))   # propose.py מעתיק את המפורסם לתיקיית הבנייה
 def _pcells(t): return {(c,(int(k[0]),int(k[2]))) for c in _PJ for k,v in _PJ[c].items() if v==t and not k.startswith("5,")}
 def _pdays(t):
     d={int(k[0]) for c in _PJ for k,v in _PJ[c].items() if v==t}

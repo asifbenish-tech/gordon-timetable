@@ -100,6 +100,9 @@ def main():
         mid_viewer = os.path.join(bo, "viewer.html")
         print(f"בסיס: הצעה '{base}' (ההגדרות שלה יורשות: עקיפות, כללים כבויים, נעילות, אילוצים)")
 
+    # המערכת המפורסמת תמיד זמינה בתיקיית הבנייה (גם כשהיציבות נמדדת מול גרסה אחרת) - לאילוצי הצעה שמשווים למפורסם
+    for a, b in (("baseline_J.json", "_pub_J.json"), ("baseline_hat.json", "_pub_hat.json")):
+        if os.path.exists(os.path.join(ROOT, a)): shutil.copy2(os.path.join(ROOT, a), os.path.join(bdir, b))
     if cfg.get("stab_from"):   # יציבות מול פתרון שמור בתיקיית ההצעה (למשל הטיוטה שהמנהל כבר ראה) - לשנות ממנו כמה שפחות
         sd = os.path.join(pdir, cfg["stab_from"])
         for a, b in (("sol_J.json", "baseline_J.json"), ("sol_hat_model.json", "baseline_hat.json"), ("tln_map.json", "baseline_tln.json"), ("co_zofia3.json", "baseline_co.json")):
@@ -130,6 +133,10 @@ def main():
             f"# ---- {os.path.relpath(f, ROOT)} ----\n" + io.open(f, encoding="utf-8").read() for f in cfg["_extras"]))
         env["EXTRA"] = "_extra.py"
 
+    # קבצים שהמנוע גם קורא וגם כותב (sed_J.json): שומרים את הקלט המקורי, כדי שאבחון/הרצה חוזרת לא יקראו פלט ישן
+    if not reuse and os.path.exists(os.path.join(bdir, "sed_J.json")):
+        shutil.copy2(os.path.join(bdir, "sed_J.json"), os.path.join(bdir, "_input_sed_J.json"))
+    import time as _time; _t0 = _time.time()
     # 4. הצינור (בלי PDF ובלי API - זו הצעה, לא פרסום)
     print(f"בונה הצעה '{name}' (מגבלת זמן {TL} שניות)...")
     if reuse: rc, out = 0, io.open(os.path.join(odir, "engine.log"), encoding="utf-8").read()
@@ -141,11 +148,13 @@ def main():
     if reuse: io.open(os.path.join(odir, "engine.log"), "w", encoding="utf-8").write(out)
     if rc != 0 and "INFEASIBLE" not in out:
         print("\n!!! המנוע קרס (לא בעיית אילוצים). הלוג ב-out/engine.log"); print(out[-2000:]); sys.exit(1)
+    if rc == 0 and not reuse and not any(f"status: {s}" in out for s in ("OPTIMAL", "FEASIBLE")):   # UNKNOWN: לא נמצא פתרון בזמן
+        print("\n!!! הפותר לא מצא פתרון בזמן שהוקצב (UNKNOWN). לא מציגים את הפתרון הקודם כהצעה. להריץ שוב עם יותר זמן."); sys.exit(1)
     if rc != 0 or "INFEASIBLE" in out or "MODEL_INVALID" in out:
         print("\n!!! הפותר לא מצא פתרון להצעה. הלוג ב-out/engine.log")
         if "קיבולת" in out: print(out[out.find("קיבולת"):][:1500])
         print("מריץ אבחון (הרפיה אחת בכל פעם)...")
-        rc2, out2 = sh([sys.executable, "diagnose.py", "45"], bdir, env); print(out2[-3000:])
+        rc2, out2 = sh([sys.executable, "diagnose.py", "90"], bdir, env); print(out2[-3000:])
         sys.exit(1)
     for script, label in ((() if reuse else (("fill2.py", "ממלא חורים"),)) + (("checks.py", "בדיקות"),)):
         rc, o = sh([sys.executable, script], bdir, env, label)
@@ -217,6 +226,21 @@ def main():
         l3, _ = report(f"מול הגרסה הקודמת ({cfg['stab_from']})", json.load(io.open(os.path.join(sd, "sol_J.json"), encoding="utf-8")),
                        json.load(io.open(os.path.join(sd, "sol_hat.json"), encoding="utf-8")))
         lines += [""] + l3
+    # שורת סיכום בעברית בראש היקף ההשפעה (כלל 2) + רישום הריצה לשחזור
+    import re as _re, hashlib as _hl
+    _p1 = next((l for l in out.splitlines() if l.startswith("שלב 1")), "")
+    _holes = sum(1 for c in SJ for k, v in SJ[c].items() if not v and not k.startswith("5,"))
+    _proved = "מוכח שאי אפשר פחות" if "OPTIMAL" in _p1 else "לא הוכח שזה המינימום"
+    _dj = sum(1 for _ in diff(SJ, BJ, CLASSES, SLOTS)); _dh = sum(1 for _ in diff(SH, BH, HCLASSES, HSL))
+    _summary = f"סיכום: {_holes} שעות בלי מורה ביסודי ({_proved}) · מול המפורסם {_dj} תאים ביסודי, {_dh} בחטיבה · זמן ריצה {int(_time.time()-_t0)} שנ'"
+    lines = [_summary, ""] + lines
+    try:
+        _git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        _cfgh = _hl.sha1(io.open(os.path.join(pdir, "proposal.json"), "rb").read()).hexdigest()[:10]
+        json.dump({"proposal": name, "git": _git, "proposal_json_sha1": _cfgh, "status_line": _p1, "holes": _holes,
+                   "changed_elem_vs_published": _dj, "changed_jun_vs_published": _dh, "seconds": int(_time.time()-_t0), "reuse": reuse},
+                  io.open(os.path.join(odir, "run_manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    except Exception as _e: print("manifest:", _e)
     text = "\n".join(lines)
     io.open(os.path.join(odir, "impact.txt"), "w", encoding="utf-8").write(text)
     print("\n" + "\n".join(lines[:4]) + f"\n  (הרשימה המלאה ב-out/impact.txt)")
