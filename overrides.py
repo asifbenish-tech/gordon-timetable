@@ -21,10 +21,13 @@ def _conv(v):
         return [_conv(a) for a in v]
     return v
 
-def apply(g, section):
+def apply(g, section, only=None):
+    """only=[שמות]: להחיל שוב רק את אלה, בשקט - אחרי גזירה מחדש של טבלה נגזרת (EVENTS2/HEV מ-REGS),
+       כך שעקיפה של REGS מגיעה לטבלה, ועקיפה ישירה של מורה בטבלה עדיין גוברת."""
     p = os.environ.get("OVERRIDES")
     if not p: return
     ov = json.load(io.open(p, encoding="utf-8")).get(section) or {}
+    if only is not None: ov = {k: v for k, v in ov.items() if k in only}
     for name, val in ov.items():
         val = _conv(val)
         cur = g.get(name)
@@ -35,4 +38,4 @@ def apply(g, section):
                 else: cur[k] = x
         else:
             g[name] = val
-    if ov: print(f"OVERRIDES[{section}]: {', '.join(ov)}")
+    if ov and only is None: print(f"OVERRIDES[{section}]: {', '.join(ov)}")

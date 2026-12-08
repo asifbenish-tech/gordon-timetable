@@ -94,15 +94,19 @@ def r_galit_spread(c):
 
 
 def r_hadracha_sunday(c):
-    """הדרכות ראשון: כל סדירות חוסמת של יום ראשון (data2.REGS) - המורים לא מלמדים בשעה שלה.
-       (EVENTS2/HEV כבר חוסמים מאותו מקור; הכלל נשאר כדי שאפשר לכבות אותו באבחון.)"""
-    from data2 import REGS
+    """הדרכות ראשון (data2.REGS): המורים לא מלמדים בשעת ההדרכה. נקרא מהטבלאות בפועל (EVENTS2/HEV),
+       כך שעקיפה של מורה בהצעה גוברת. החסימה עצמה כבר ב-EVENTS2/HEV - לבדיקה באבחון: REGS_OFF=1."""
+    from data2 import REGS, EVENTS2
+    from hdata import HEV
     m, x, hx = c["m"], c["x"], c["hx"]
     for r in REGS:
         if r["day"] != 0 or r["kind"] not in ("block", "teach") or r["who"] == "*": continue
         for h in r["hours"]:
-            for k in [k for k in x if k[2] in r["who"] and k[1] == (0, h)]: m.Add(x[k] == 0)
-            for k in [k for k in hx if k[3] in r["who"] and k[1] == (0, h)]: m.Add(hx[k] == 0)
+            for t in r["who"]:
+                if (0, h) in EVENTS2.get(t, []):
+                    for k in [k for k in x if k[2] == t and k[1] == (0, h)]: m.Add(x[k] == 0)
+                if (0, h) in HEV.get(t, []):
+                    for k in [k for k in hx if k[3] == t and k[1] == (0, h)]: m.Add(hx[k] == 0)
 
 
 def r_tln_ines_sunday(c):
@@ -236,7 +240,7 @@ RULES = [
     {"id": "zayin_friday_full", "name": "שישי מלא בכיתות ז", "active": True, "fn": r_zayin_friday_full,
      "desc": "כל 4 שעות שישי מאוישות בכיתות ז — עם המחנך (בז אלי: שיר)."},
     {"id": "hadracha_sunday", "name": "הדרכות יום ראשון", "active": True, "fn": r_hadracha_sunday,
-     "desc": "גלית וסימה פנויות בראשון ש5 (הדרכת אנגלית עם סיגל); שרית ואורנה פנויות בראשון ש1 (הדרכת עברית עם קטיה)."},
+     "desc": "מי שבהדרכה ביום ראשון (טבלת הסדירויות) לא מלמד/ת בשעה הזו - למשל גלית וסימה בש5 (אנגלית, סיגל), שרית ואורנה בש1 (עברית, קטיה)."},
     {"id": "galit_spread", "name": "גלית עם כיתתה בראשון וברביעי", "active": True, "fn": r_galit_spread,
      "desc": "לפחות שיעור אחד של גלית בח בראשון ולפחות אחד ברביעי — לא הכל בסוף השבוע."},
     {"id": "tamir_subjects", "name": "המקצועות של תמיר בט", "active": True, "fn": r_tamir_subjects,

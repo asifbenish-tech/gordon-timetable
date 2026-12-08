@@ -63,9 +63,11 @@ REGS = [
 _EV_ROSTER = ["אנה", "פנינה", "אביטל", "יערה", "לייה", "דליה", "דניאל", "מירי", "אינס", "דני", "תניה", "אורנה", "שרית",
               "צופיה", "טלי", "סימה", "פאני", "חסן", "מרים", "שחר", "לי-אור", "אסיף", "תמיר"]
 def reg_slots(t, kinds=("block", "teach")):
-    """המשבצות שבהן הסדירויות חוסמות את המורה t (ממוינות, בלי כפילויות)."""
+    """המשבצות שבהן הסדירויות חוסמות את המורה t (ממוינות, בלי כפילויות). REGS_OFF=1 (אבחון) - אף אחת."""
+    if __import__("os").environ.get("REGS_OFF"): return []
     return sorted({(r["day"], h) for r in REGS if r["kind"] in kinds and (r["who"] == "*" or t in r["who"]) for h in r["hours"]})
-# חסימות סדירות ביסודי - נגזר (לא לערוך ידנית; הצעה יכולה לעקוף מורה בודד/ת דרך overrides)
+# חסימות סדירות ביסודי - נגזר (לא לערוך ידנית). נגזר שוב אחרי העקיפות (סוף הקובץ): הצעה יכולה לעקוף
+# את REGS עצמו, או מורה בודד/ת ב-EVENTS2 (גובר על הנגזר)
 EVENTS2 = {t: reg_slots(t) for t in _EV_ROSTER}
 # בלוקי חטיבה שחוסמים מורים שמלמדים גם ביסודי
 # מגמות חטיבה - מקור אחד: מי מלווה/מלמד/ת כל מגמה, בכל שעה. המנוע (חסימה),
@@ -258,4 +260,5 @@ def load_sed():
         _s[_k] = [t for t in _s.get(_k, []) if t not in SED_EXEMPT]
     return _s
 import overrides as _ov; _ov.apply(globals(), "data2")   # הצעות: OVERRIDES (ראו overrides.py)
+EVENTS2 = {t: reg_slots(t) for t in _EV_ROSTER}; _ov.apply(globals(), "data2", only=["EVENTS2"])   # שוב, אחרי עקיפת REGS; עקיפה ישירה גוברת
 MAGAMA = {k: [t for t, _r in v] for k, v in MAG_ROLES.items()}   # שוב, אחרי עקיפות (מגמה חדשה בהצעה)

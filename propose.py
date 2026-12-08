@@ -176,7 +176,8 @@ def main():
     if rc != 0: print(o[-1500:]); sys.exit(1)
     # בודק המציאות (realcheck.py): כל מורה - יסודי+חטיבה+תל"ן+מגמות+סדירויות יחד. אזהרה בלבד, נכנס ל-impact.txt
     _rc_real, _real = sh([sys.executable, "realcheck.py", "viewer.html"], bdir, env)
-    _real = [l for l in _real.strip().splitlines() if l.startswith(("בודק המציאות", "  ✗"))] or ["בודק המציאות: לא רץ"]
+    _real = [l for l in _real.strip().splitlines() if l.startswith(("בודק המציאות", "  ✗"))] or \
+            ["בודק המציאות: נכשל - " + " | ".join(_real.strip().splitlines()[-2:])]
     print("\n".join(_real[:12]))
 
     # 5. היקף ההשפעה: מול המפורסם תמיד; ומול הבסיס אם הוא הצעה

@@ -106,4 +106,5 @@ except Exception:
 # חריגים לכלל הפיזור (לא יותר מ-2 שעות של אותו מקצוע ביום): {(כיתה, מקצוע, יום): תקרה}. ברירת מחדל: אין
 SPREAD_EXC = {}
 import overrides as _ov; _ov.apply(globals(), "hdata")   # הצעות: OVERRIDES (ראו overrides.py)
+HEV={t:v for t,v in ((t,_hev(t)) for t in CAP) if v}; _ov.apply(globals(), "hdata", only=["HEV"])   # שוב, אחרי עקיפת HEV_EXTRA/CAP; עקיפה ישירה גוברת
 HSLOTS=[(d,h) for d in range(6) for h in range(1,HDAY[d]+1)]   # נגזר מ-HDAY (גם אחרי עקיפה)

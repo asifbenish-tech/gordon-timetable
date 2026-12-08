@@ -37,6 +37,8 @@ for r in rules.RULES:
 for k, lab in (("PINS", "בלי הנעילות (PINS)"), ("FREEZEJ", "בלי הקפאת היסודי"), ("FREEZEH", "בלי הקפאת החטיבה")):
     if base.get(k):
         e = dict(base); e.pop(k); jobs.append((lab, e))
+if not base.get("REGS_OFF"):
+    e = dict(base); e["REGS_OFF"] = "1"; jobs.append(("בלי הסדירויות (הדרכות/ישיבות - data2.REGS)", e))
 if base.get("EXTRA"):
     e = dict(base); e.pop("EXTRA"); jobs.append(("בלי אילוצי ההצעה (extra.py)", e))
 print(f"אבחון: {len(jobs)} ניסויים, עד {TL} שניות כל אחד, 4 במקביל (עובד אחד לכל ניסוי)...")
