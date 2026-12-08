@@ -237,7 +237,7 @@ td.pend{outline:2px dashed #7A4DB8;outline-offset:-2px}
 <script>
 /*__DATA__*/
 const $q=s=>document.querySelector(s);
-let view="elem", pick=null;
+let view="elem", pick=null, tq="";
 const DAYS=DATA.days;
 function tabBtns(){ const av=allowedViews();
   document.querySelectorAll("#tabs button[data-v]").forEach(b=>{
@@ -572,14 +572,22 @@ function chipRow(){
   if(view==="staff"||view==="gaps"||view==="rules"||view==="commit"||view==="users"){ return; }
   if(view==="teach"){
     const sel=document.createElement("select");
-    let opts='<option value="">בחר/י מורה…</option>';
-    if(!USER||USER.r==="admin") opts+='<option value="*"'+(pick==="*"?' selected':'')+'>— כל המורים במקום אחד —</option>';
-    for(const t of allowedTeachers()){
-      opts+='<option value="'+t+'"'+(t===pick?' selected':'')+'>'+FN(t)+'</option>';
-    }
-    sel.innerHTML=opts;
+    const fill=(q)=>{   // חיפוש מורה: מסנן את הרשימה לפי שם (פרטי או מלא)
+      q=(q||"").trim();
+      let opts='<option value="">'+(q?'מורים שמתאימים לחיפוש…':'בחר/י מורה…')+'</option>';
+      if(!q&&(!USER||USER.r==="admin")) opts+='<option value="*"'+(pick==="*"?' selected':'')+'>— כל המורים במקום אחד —</option>';
+      const hit=allowedTeachers().filter(t=>!q||t.includes(q)||FN(t).includes(q));
+      for(const t of hit) opts+='<option value="'+t+'"'+(t===pick?' selected':'')+'>'+FN(t)+'</option>';
+      sel.innerHTML=opts; return hit;
+    };
+    const tin=document.createElement("input");
+    tin.type="search"; tin.placeholder="🔍 חיפוש מורה"; tin.value=tq; tin.setAttribute("aria-label","חיפוש מורה");
+    tin.style.cssText="font:inherit;padding:.25rem .5rem;border:1px solid var(--line);border-radius:.5rem;background:var(--surface);color:inherit;margin-inline-end:.4rem;width:10rem";
+    tin.oninput=()=>{tq=tin.value; const h=fill(tq); if(h.length===1&&pick!==h[0]){pick=h[0]; render(); const n=document.querySelector('#chips input[type=search]'); if(n){n.focus(); n.setSelectionRange(n.value.length,n.value.length);}}};
+    tin.onkeydown=(e)=>{if(e.key==="Enter"){const h=fill(tin.value); if(h.length){pick=h[0]; render();}}};
+    fill(tq);
     sel.onchange=()=>{pick=sel.value||null; render();};
-    box.appendChild(sel); searchBox(box); return;
+    box.appendChild(tin); box.appendChild(sel); searchBox(box); return;
   }
   let names=Object.keys(view==="elem"?DATA.elem:DATA.jun);
   const _ac=allowedClasses(view);
