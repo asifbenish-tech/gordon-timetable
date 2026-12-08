@@ -72,13 +72,7 @@ from data import PINAT_CHAI as _PC
 for (_c, _s) in _PC:
     if (_c, _s) in empty: m.Add(empty[(_c, _s)] == 0)
 
-# ---- ענבל גרוס (חדשה): בחמישי רק בא אנה; ועוד יום אחד לכל היותר (באחת מארבע הכיתות שלה) ----
-for _k in [k for k in x if k[2] == "ענבל" and k[1][0] == 4 and k[0] != "א אנה"]: m.Add(x[_k] == 0)
-_id = []
-for _d in (0, 1, 2, 3):
-    _b = m.NewBoolVar(f"inbal_d{_d}"); _id.append(_b)
-    for _k in [k for k in x if k[2] == "ענבל" and k[1][0] == _d]: m.Add(x[_k] <= _b)
-m.Add(sum(_id) <= 1)
+# ---- ענבל (08.12): שני ימים (MAXDAYS=2), בלי שעה 6 - ראו מפרט 08.12 ----
 
 # ---- המורים החדשים/המגדילים יחד: עד 40 שעות בכיתות (בלי 4 שעות המגמה של ניר) - המנהל 06.12 ----
 # טלי: 8 השעות שהיו לה נשארות במקומן ואינן נספרות ב-30 - רק השעות שנוספות לה (המנהל 06.12)
@@ -161,3 +155,63 @@ m.Add(_cnt("לייה","ו אורנה")==0); m.Add(_cnt("לייה","ג דליה")
 # המנהל: אורנה רק בכיתתה; לייה רק בכיתתה ובג דליה
 m.Add(sum(x[k] for k in x if k[2]=="אורנה" and k[0]!="ו אורנה")==0)
 m.Add(sum(x[k] for k in x if k[2]=="לייה" and k[0] not in ("ג לייה","ג דליה"))==0)
+
+# ==================== מפרט המנהל 08.12 - קשיח: ימים, סדירויות, ה+ו בלי שעה בודדת, תניה+אורנה, ענבל, יפעת. השאר "עדיף" ====================
+import json as _jS, io as _iS
+_PJ=_jS.load(_iS.open("../pub_J.json",encoding="utf-8")); _PH=_jS.load(_iS.open("../pub_hat.json",encoding="utf-8"))
+def _pcells(t): return {(c,(int(k[0]),int(k[2]))) for c in _PJ for k,v in _PJ[c].items() if v==t and not k.startswith("5,")}
+def _pdays(t):
+    d={int(k[0]) for c in _PJ for k,v in _PJ[c].items() if v==t}
+    d|={int(k[0]) for c in _PH for k,v in _PH[c].items() if v and t in v.split(" – ")[-1].split(" + ")}
+    return d
+def _cls(t,c): return [x[k] for k in x if k[2]==t and k[0]==c]
+# --- קשיח 1: ימי עבודה כמו במפורסם (חריגים: מורים חדשים/מגדילים; יפעת = הימים של אביטל) ---
+_NEWT={"טלי","ניר","ענבל","ליאת","חגית","יעל","יפעת","צבי"}
+for _t in {k[2] for k in x}|{k[3] for k in hx}:
+    if _t in _NEWT or _t=='תל"ן': continue
+    _dd=_pdays(_t)
+    if not _dd: continue
+    for _k in [k for k in x if k[2]==_t and k[1][0] not in _dd]: m.Add(x[_k]==0)
+    for _k in [k for k in hx if k[3]==_t and k[1][0] not in _dd]: m.Add(hx[_k]==0)
+for _k in [k for k in x if k[2]=="יפעת" and k[1][0] not in _pdays("אביטל")]: m.Add(x[_k]==0)
+# --- קשיח 3: ה+ו - אין מורה לשעה אחת (חוץ מאופיר: שעה אחת בכל כיתת ו) ---
+for _c in [c for c in CLASSES if c[0] in "הו"]:
+    for _t in sorted(allowed[_c]):
+        if _t in ("אופיר",'תל"ן') or _t==HOMEROOM.get(_c): continue
+        _v=_cls(_t,_c)
+        if not _v: continue
+        _in=m.NewBoolVar(f"hv2_{_t}_{_c}"); m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
+# --- קשיח 4: תניה ואורנה - המערכת שהייתה להן ---
+for _t in ("תניה","אורנה"):
+    _pc=_pcells(_t)
+    for _k in [k for k in x if k[2]==_t]: m.Add(x[_k]==(1 if (_k[0],_k[1]) in _pc else 0))
+# --- קשיח 5: ענבל - אין שעה 6 (מועדונית) ---
+for _k in [k for k in x if k[2]=="ענבל" and k[1][1]>=6]: m.Add(x[_k]==0)
+# --- קשיח 6: יפעת רק בב אביטל ---
+for _k in [k for k in x if k[2]=="יפעת" and k[0]!="ב אביטל"]: m.Add(x[_k]==0)
+# --- עדיף (קנסות) ---
+_W=600
+def _keep(t,w=_W):   # כמה שפחות שינוי מהמפורסם ביסודי
+    _pc=_pcells(t)
+    for _k in [k for k in x if k[2]==t]:
+        EXTRA_OBJ.append(w*((1-x[_k]) if (_k[0],_k[1]) in _pc else x[_k]))
+for _t in ("דני","תמיר","חסן","מרים"): _keep(_t)
+_av={s for (c,s) in _pcells("אביטל") if c=="ב אביטל"}
+EXTRA_OBJ += [_W*x[k] for k in x if k[2]=="יפעת" and k[1] not in _av]           # יפעת בשעות של אביטל
+def _short(expr,n,w=_W,tag=""):
+    _s=m.NewIntVar(0,max(n,0),f"sh_{tag}"); m.Add(expr+_s>=n); EXTRA_OBJ.append(w*_s)
+EXTRA_OBJ += [_W*x[k] for k in x if k[2]=="צופיה" and k[0] not in ("א אנה","ג לייה","ג דליה","ג דניאל")]
+_short(sum(_cls("צופיה","א אנה")),10,tag="zof")
+_short(sum(_cls("טלי","א אנה")),6,tag="tali_a"); EXTRA_OBJ.append(_W*m.NewIntVar(0,0,"z0"))
+_tx=m.NewIntVar(0,20,"tali_ov"); m.Add(sum(_cls("טלי","א אנה"))-_tx<=7); EXTRA_OBJ.append(_W*_tx)
+EXTRA_OBJ += [_W*x[k] for k in x if k[2]=="טלי" and ((k[1][0]==1 and k[1][1]<2) or (k[1][0]==2 and k[1][1]<3))]   # טלי: מסגרת שני/שלישי
+EXTRA_OBJ += [_W*x[k] for k in x if k[2]=="פנינה" and k[0]!="א פנינה"]
+_short(sum(_cls("פנינה","א פנינה")),17,tag="pnina")
+_short(sum(_cls("יערה","ב יערה")),sum(1 for (c,s) in _pcells("יערה") if c=="ב יערה"),tag="yaara")
+EXTRA_OBJ += [_W*x[k] for k in x if k[2]=="דליה" and k[0] not in ("ג דליה","ג דניאל")]
+_short(sum(_cls("דליה","ג דניאל")),6,tag="dalia_d")
+_short(sum(_cls("מירי","ד מירי")),6,tag="miri_m"); _short(sum(_cls("מירי","ד אינס")),8,tag="miri_i")
+_short(sum(_cls("אינס","ד מירי")),6,tag="ines_m"); _short(sum(_cls("אינס","ד אינס")),6,tag="ines_i")
+EXTRA_OBJ += [300*x[k] for k in x if k[2]=="יערה" and k[0][0]=="ו"]
+EXTRA_OBJ += [300*x[k] for k in x if k[2]=="אינס" and k[0][0] in "הו"]
+print("מפרט 08.12: הוחל (קשיח + עדיף)")
