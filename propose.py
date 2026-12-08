@@ -174,6 +174,10 @@ def main():
     if cfg.get("rules_doc"): env["PROP_RULES"] = json.dumps(cfg["rules_doc"], ensure_ascii=False)   # לשונית "אילוצים"   # כניסה לפי ת"ז רק לשמות האלה
     rc, o = sh([sys.executable, "make_viewer.py"], bdir, env, "לוח")
     if rc != 0: print(o[-1500:]); sys.exit(1)
+    # בודק המציאות (realcheck.py): כל מורה - יסודי+חטיבה+תל"ן+מגמות+סדירויות יחד. אזהרה בלבד, נכנס ל-impact.txt
+    _rc_real, _real = sh([sys.executable, "realcheck.py", "viewer.html"], bdir, env)
+    _real = _real.strip().splitlines() or ["בודק המציאות: לא רץ"]
+    print("\n".join(_real[:12]))
 
     # 5. היקף ההשפעה: מול המפורסם תמיד; ומול הבסיס אם הוא הצעה
     sys.path.insert(0, ROOT)
@@ -233,7 +237,7 @@ def main():
     _proved = "מוכח שאי אפשר פחות" if "OPTIMAL" in _p1 else "לא הוכח שזה המינימום"
     _dj = sum(1 for _ in diff(SJ, BJ, CLASSES, SLOTS)); _dh = sum(1 for _ in diff(SH, BH, HCLASSES, HSL))
     _summary = f"סיכום: {_holes} שעות בלי מורה ביסודי ({_proved}) · מול המפורסם {_dj} תאים ביסודי, {_dh} בחטיבה · זמן ריצה {int(_time.time()-_t0)} שנ'"
-    lines = [_summary, ""] + lines
+    lines = [_summary, ""] + _real + [""] + lines
     try:
         _git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         _cfgh = _hl.sha1(io.open(os.path.join(pdir, "proposal.json"), "rb").read()).hexdigest()[:10]

@@ -94,13 +94,15 @@ def r_galit_spread(c):
 
 
 def r_hadracha_sunday(c):
-    """הדרכות ראשון: גלית+סימה בהדרכת אנגלית ש5; שרית+אורנה בהדרכת עברית ש1."""
+    """הדרכות ראשון: כל סדירות חוסמת של יום ראשון (data2.REGS) - המורים לא מלמדים בשעה שלה.
+       (EVENTS2/HEV כבר חוסמים מאותו מקור; הכלל נשאר כדי שאפשר לכבות אותו באבחון.)"""
+    from data2 import REGS
     m, x, hx = c["m"], c["x"], c["hx"]
-    for k in [k for k in hx if k[3] == "גלית" and k[1] == (0, 5)]:
-        m.Add(hx[k] == 0)
-    for t, sl in (("סימה", (0, 5)), ("אורנה", (0, 1)), ("שרית", (0, 1))):
-        for k in [k for k in x if k[2] == t and k[1] == sl]:
-            m.Add(x[k] == 0)
+    for r in REGS:
+        if r["day"] != 0 or r["kind"] not in ("block", "teach") or r["who"] == "*": continue
+        for h in r["hours"]:
+            for k in [k for k in x if k[2] in r["who"] and k[1] == (0, h)]: m.Add(x[k] == 0)
+            for k in [k for k in hx if k[3] in r["who"] and k[1] == (0, h)]: m.Add(hx[k] == 0)
 
 
 def r_tln_ines_sunday(c):
