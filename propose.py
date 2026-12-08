@@ -148,7 +148,7 @@ def main():
     if reuse: io.open(os.path.join(odir, "engine.log"), "w", encoding="utf-8").write(out)
     if rc != 0 and "INFEASIBLE" not in out:
         print("\n!!! המנוע קרס (לא בעיית אילוצים). הלוג ב-out/engine.log"); print(out[-2000:]); sys.exit(1)
-    if rc == 0 and not reuse and not any(f"status: {s}" in out for s in ("OPTIMAL", "FEASIBLE")):   # UNKNOWN: לא נמצא פתרון בזמן
+    if rc == 0 and not reuse and not any(f"status: {s}" in out for s in ("OPTIMAL", "FEASIBLE", "INFEASIBLE", "MODEL_INVALID")):   # UNKNOWN: לא נמצא פתרון בזמן (המנוע יוצא ב-0 גם כש-INFEASIBLE)
         print("\n!!! הפותר לא מצא פתרון בזמן שהוקצב (UNKNOWN). לא מציגים את הפתרון הקודם כהצעה. להריץ שוב עם יותר זמן."); sys.exit(1)
     if rc != 0 or "INFEASIBLE" in out or "MODEL_INVALID" in out:
         print("\n!!! הפותר לא מצא פתרון להצעה. הלוג ב-out/engine.log")
