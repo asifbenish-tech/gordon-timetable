@@ -2,7 +2,7 @@
 """מייצר viewer.html - צופה מערכות אינטראקטיבי מנתוני הפתרון."""
 import io, json
 from data2 import CLASSES, SLOTS, DAY_NAMES, DAY_HOURS, HOMEROOM, QUOTA, APP_ALIAS, LESSON_LABEL, PINAT_CHAI, PINAT_TEACHER
-from hdata import HCLASSES, HSLOTS, HDAY, HHOME, NEED, GRADE, OVR, FRIDAY_H1, FRIDAY_COVER, JOINT
+from hdata import HCLASSES, HSLOTS, HDAY, HHOME, NEED, GRADE, OVR, FRIDAY_H1, FRIDAY_COVER, JOINT, ELI_TUE_CLASS as _ETC0
 
 try: _FULLN={k:v for k,v in json.load(io.open("names_map.json",encoding="utf-8")).items() if v}
 except Exception: _FULLN={}
@@ -157,8 +157,9 @@ for c in HCLASSES:
             if c in _j["classes"] and (d,h)==(_j["day"],_j["hour"]) and cell.get("t")==_j["subject"]: cell["co"]=_j.get("label","שיעור משותף")
         if h==8 and cell.get("t") and "co" not in cell: cell["co"]="שעה שמינית"
         cells[k]=cell
-    if c=="ז אלי" and "2,5" in cells and cells["2,5"].get("s")=="אלי":
-        cells["2,5"]["co"]="זמני – עד תחילת המפגשות"
+    for _h5 in _ETC0:                             # hdata.ELI_TUE_CLASS: אלי בכיתתו בשעות המפגשה (החלטת המנהל 09.12)
+        if c=="ז אלי" and f"2,{_h5}" in cells and cells[f"2,{_h5}"].get("s")=="אלי":
+            cells[f"2,{_h5}"]["co"]="פעם בשלושה שבועות אלי במפגשה - מחליף בכיתה"
     dd=DUTY.get(c)
     if dd:
         for _d2,_dn2 in enumerate(DAY_NAMES):
@@ -263,7 +264,7 @@ for _day in ("שני","שלישי"):
     for _t in SED.get("קבוצת "+_day,[]):
         for _h in SED["מעגלי שיח "+_day]:
             _lbl="מפגשה (מעגלי שיח)"
-            if _t=="אלי" and _day=="שלישי" and _h in _ETC: _lbl="מפגשה - אלי בכיתתו בשעה הזו"
+            if _t=="אלי" and _day=="שלישי" and _h in _ETC: _lbl="מפגשה (פעם בשלושה שבועות - מחליף בכיתה)"
             add_t(_t,"סדירות",_CM2[_day],_h,_lbl)
 for _t in NIHUL:
     for _h in SED.get("ישיבת ניהול שלישי",[3,4]):

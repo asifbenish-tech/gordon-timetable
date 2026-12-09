@@ -139,7 +139,7 @@ for c in HCLASSES:                                    # ---- חטיבה ----
          {(d,h):H[c][f"{d},{h}"] for (d,h) in HSLOTS},HDAY,HDRG,away,hcls=c)
     if c=="ז אלי" and "אלי" in H[c]["2,5"]:
         _c25=ws.cell(row=2+5,column=2+2)
-        _c25.comment=openpyxl.comments.Comment("אלי נכנס לכיתתו זמנית עד תחילת המפגשות (מתנגש במפגשה)","מערכת")
+        _c25.comment=openpyxl.comments.Comment("פעם בשלושה שבועות אלי במפגשה - מחליף בכיתה","מערכת")
     dd=DAY_NAMES.index(DUTY[c])
     cell=ws.cell(row=2+5,column=2+dd); cell.fill=DUTYFILL
     cell.comment=openpyxl.comments.Comment(f"סידור חדר אוכל – {hr} עם הכיתה","מערכת")
