@@ -11,7 +11,7 @@
    גישה: חשבון שירות של gordon-staff עם הרשאת קריאה בלבד (Cloud Datastore Viewer), מפתח JSON
    במשתנה הסביבה GS_KEY (את המפתח מזינים בהגדרות הסביבה - לא בצ'אט ולא בגיט).
    שום דבר כאן לא משנה את המערכת: התוצאה היא הצעה, והיקף ההשפעה מוצג לפני אישור (כללי הברזל)."""
-import io, json, os, sys
+import re, io, json, os, sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 PROJECT = "gordon-staff"
@@ -27,6 +27,12 @@ def _decode(v):
     if "mapValue" in v: return {k: _decode(x) for k, x in v["mapValue"].get("fields", {}).items()}
     if "arrayValue" in v: return [_decode(x) for x in v["arrayValue"].get("values", [])]
     return v
+
+def dec_pairs(tc):
+    """ניהול הצוות שומר זוגות [יום, שעה] בתוך tcons כ-"יום,שעה" (Firestore לא שומר רשימה בתוך רשימה). כאן חוזרים לזוגות."""
+    if not isinstance(tc, dict): return tc
+    pair = lambda x: isinstance(x, str) and re.fullmatch(r"\d+,\d+", x)
+    return {k: ([[int(a) for a in x.split(",")] for x in v] if isinstance(v, list) and v and all(pair(x) for x in v) else v) for k, v in tc.items()}
 
 def _token():
     key = os.environ.get("GS_KEY")
@@ -47,7 +53,8 @@ def pull():
         raw = json.load(urllib.request.urlopen(req, timeout=30))
         if "error" in raw: sys.exit("שגיאת Firestore: " + raw["error"].get("message", "?"))
         for d in raw.get("documents", []):
-            r = {k: _decode(v) for k, v in d.get("fields", {}).items()}; r["id"] = d["name"].split("/")[-1]; rows.append(r)
+            r = {k: _decode(v) for k, v in d.get("fields", {}).items()}; r["id"] = d["name"].split("/")[-1]
+            r["tcons"] = dec_pairs(r.get("tcons")); rows.append(r)
         nt = raw.get("nextPageToken"); url = (URL + "&pageToken=" + nt) if nt else None
     os.makedirs("app_data", exist_ok=True)
     io.open("app_data/tcons.json", "w", encoding="utf-8").write(json.dumps(rows, ensure_ascii=False, indent=1))
@@ -59,6 +66,7 @@ if __name__ == "__main__":
     if "--file" in sys.argv:
         rows = json.load(io.open(sys.argv[sys.argv.index("--file") + 1], encoding="utf-8"))
         rows = rows if isinstance(rows, list) else list(rows.values())
+        for r in rows: r["tcons"] = dec_pairs(r.get("tcons"))
     else:
         rows = pull()
     print(f"ניהול הצוות: {len(rows)} אנשי צוות עם אילוצים/משרה ששונו")
