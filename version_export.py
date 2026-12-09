@@ -4,6 +4,7 @@
 
    python version_export.py <הצעה> <מזהה> "<שם>" [<קובץ פלט>]
        למשל: python version_export.py leave_solve after_hanukkah "מערכת אחרי חנוכה"
+             ... --drafts   גם דוחף לענף drafts, וניהול הצוות טוען משם לבד (בלי קובץ)
              python version_export.py leave_extreme after_hanukkah_extreme "גרסת אקסטרים אחרי חנוכה" --status experiment
    הקובץ כולל שתי גרסאות: "published" (מה שהמורים רואים עכשיו) והגרסה של ההצעה (טיוטה).
    בלי ת"ז ובלי פרטים אישיים. הטיוטה נשמרת בניהול הצוות במאגר שרק ההנהלה קוראת (ttversions) -
@@ -30,7 +31,38 @@ def version(vid, name, status, data, cons):
     return {"id": vid, "name": name, "status": status, "at": datetime.datetime.now().isoformat(timespec="seconds"),
             "built": data.get("built", ""), "teachers": data["teachers"], "full_names": data.get("full_names", {}), "constraints": cons}
 
+def push_drafts(pub, draft):
+    """--drafts: הטיוטה נכנסת לקובץ ttversions.json בענף drafts של הריפו (אישור המנהל 09.12 - הריפו ציבורי, בלי ת"ז).
+       ניהול הצוות טוען משם לבד, בכל כניסה של ההנהלה, טיוטה חדשה יותר מזו שבמאגר. טיוטות אחרות בקובץ נשארות."""
+    import tempfile, shutil
+    run = lambda *a, cwd=ROOT, ok=False: subprocess.run(["git", *a], cwd=cwd, capture_output=True, text=True, encoding="utf-8", check=not ok)
+    has = run("ls-remote", "--heads", "origin", "drafts").stdout.strip() != ""
+    if has: run("fetch", "-q", "origin", "drafts:refs/remotes/origin/drafts")
+    wt = tempfile.mkdtemp(prefix="_drafts_", dir=os.path.join(ROOT, ".."))
+    try:
+        if has: run("worktree", "add", "-q", "--detach", wt, "origin/drafts")
+        else: run("worktree", "add", "-q", "--detach", wt, "HEAD"); run("checkout", "-q", "--orphan", "drafts_tmp", cwd=wt); run("rm", "-rqf", ".", cwd=wt)
+        f = os.path.join(wt, "ttversions.json"); cur = {"kind": "gordon-ttversions", "versions": []}
+        if os.path.exists(f): cur = json.load(io.open(f, encoding="utf-8"))
+        vs = [v for v in cur.get("versions", []) if v.get("id") not in ("published", draft["id"])]
+        out = json.dumps({"kind": "gordon-ttversions", "versions": [pub] + vs + [draft]}, ensure_ascii=False)
+        assert not re.search(r"\b\d{9}\b", out), "נמצא מספר בן 9 ספרות - לא דוחפים"
+        io.open(f, "w", encoding="utf-8").write(out)
+        io.open(os.path.join(wt, "README.md"), "w", encoding="utf-8").write(
+            "# טיוטות מערכת לניהול הצוות\n\nנכתב ע\"י `version_export.py --drafts`. ניהול הצוות (gordon-users) טוען מכאן טיוטות לבד.\n"
+            "לא מה שהמורים רואים (זה master). בלי ת\"ז.\n")
+        run("add", "ttversions.json", "README.md", cwd=wt)
+        if run("diff", "--cached", "--quiet", cwd=wt, ok=True).returncode == 0: print("drafts: אין שינוי"); return
+        run("-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "-m",
+            f"טיוטה: {draft['name']} ({draft['built']})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01UHZD12L6CuqA75Jij3NNyF", cwd=wt)
+        r = run("push", "-q", "origin", "HEAD:refs/heads/drafts", cwd=wt, ok=True)
+        print("drafts: נדחף לענף drafts ✔" if r.returncode == 0 else "drafts: הדחיפה נכשלה - " + r.stderr[-300:])
+    finally:
+        run("worktree", "remove", "--force", wt, ok=True); shutil.rmtree(wt, ignore_errors=True)
+
 if __name__ == "__main__":
+    DRAFTS = "--drafts" in sys.argv
+    if DRAFTS: sys.argv.remove("--drafts")
     if len(sys.argv) < 4: print(__doc__); sys.exit(2)
     prop, vid, vname = sys.argv[1:4]
     vstatus = "draft"
@@ -45,3 +77,4 @@ if __name__ == "__main__":
     s = io.open(outf, encoding="utf-8").read()
     assert not re.search(r"\b\d{9}\b", s), "נמצא מספר בן 9 ספרות - לא מייצאים"
     print(f"נכתב: {outf} ({len(s)//1024} KB) · {len(pub['teachers'])} / {len(draft['teachers'])} מורים")
+    if DRAFTS: push_drafts(pub, draft)
