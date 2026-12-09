@@ -81,22 +81,23 @@ def diff(rows_db):
         for g in POOLS[sj]:
             want = sorted(t for t, r in by_name.items() if f"{sj}|{g}" in (r.get("jun_pools") or []))
             have = sorted(POOLS[sj][g])
-            if want != have and all(t in by_name for t in have):
+            if want != have and all(t in by_name and "jun_pools" in by_name[t] for t in have):   # רק רשומות שיש בהן בכלל jun_pools
                 ov["hdata"].setdefault("POOLS", {}).setdefault(sj, {})[g] = want
     for r in rows_db:
         t = r.get("name") or tname(r["id"]); b = cur.get(t)
         if not b: notes.append(f"{t}: לא בקבצי המקור - מדלג"); continue
-        if norm(r.get("off", [])) != norm(b["off"]): ov["data2"].setdefault("DAYS_OFF2", {})[t] = r["off"]   # HOFF נגזר מכאן
+        # משווים רק שדות שקיימים ברשומה: רשומה מניהול הצוות (tcons/<uid>) אין בה elem_classes/jun_pools/jun_cap - חסר = "לא שונה", לא "ריק"
+        if "off" in r and norm(r.get("off", [])) != norm(b["off"]): ov["data2"].setdefault("DAYS_OFF2", {})[t] = r["off"]   # HOFF נגזר מכאן
         ec = {c: int(h) for c, h in (r.get("elem_classes") or {}).items() if h}
-        if b["side"] != "jun" and norm(ec) != norm(b["elem_classes"]):
+        if "elem_classes" in r and b["side"] != "jun" and norm(ec) != norm(b["elem_classes"]):
             ov["data"].setdefault("QUOTA", {})[t] = {c: ec.get(c) for c in set(ec) | set(b["elem_classes"])}   # None = הכיתה יורדת
         for key, tab, sec in (("jun_cap", "CAP", "hdata"), ("maxq", "MAXQ2", "data2"), ("quota", "QUOTA_FILE", "data2")):
-            if (r.get(key) or None) != (b.get(key) or None): ov[sec].setdefault(tab, {})[t] = r.get(key) or None
+            if key in r and (r.get(key) or None) != (b.get(key) or None): ov[sec].setdefault(tab, {})[t] = r.get(key) or None
         _ua = sorted(r.get("unavail") or []); _ub = sorted(b["unavail"] or [])   # שעות חסומות (UNAVAIL2) - היה חסר כאן
-        if _ua != _ub: ov["data2"].setdefault("UNAVAIL2", {})[t] = [[int(z) for z in u.split(",")] for u in _ua] or None
+        if "unavail" in r and _ua != _ub: ov["data2"].setdefault("UNAVAIL2", {})[t] = [[int(z) for z in u.split(",")] for u in _ua] or None
         tc = clean_tc(r.get("tcons"))
-        if norm(tc) != norm(clean_tc(b["tcons"])): ov["data2"].setdefault("TCONS", {})[t] = tc or None
-        if b["side"] != "jun" and (r.get("maxdays") or None) != (b["maxdays"] or None): ov["data2"].setdefault("MAXDAYS", {})[t] = r.get("maxdays") or None
+        if "tcons" in r and norm(tc) != norm(clean_tc(b["tcons"])): ov["data2"].setdefault("TCONS", {})[t] = tc or None
+        if "maxdays" in r and b["side"] != "jun" and (r.get("maxdays") or None) != (b["maxdays"] or None): ov["data2"].setdefault("MAXDAYS", {})[t] = r.get("maxdays") or None
         if r.get("note"): notes.append(f"{t}: הערה - {r['note']}")
     ov = {k: v for k, v in ov.items() if v}
     return ov, notes
