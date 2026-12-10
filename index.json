@@ -11,9 +11,10 @@
    "id": "after_hanukkah",
    "name": "מערכת אחרי חנוכה",
    "status": "draft",
-   "at": "2026-12-10T07:28:22",
+   "at": "2026-12-10T07:29:06",
    "built": "09.12.2026 06:43",
    "url": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/tt/after_hanukkah.json"
   }
- ]
+ ],
+ "subjects_api": "https://script.google.com/macros/s/AKfycbwJyZr8roh7yF0P32iXu2MgMoz95K62urGr_BAVOeAsWhMjqP-J3JQP87XKZanTpxNI/exec"
 }
