@@ -55,18 +55,22 @@ def push_drafts(pub, draft, tt_json=None):
         else: run("worktree", "add", "-q", "--detach", wt, "HEAD"); run("checkout", "-q", "--orphan", "drafts_tmp", cwd=wt); run("rm", "-rqf", ".", cwd=wt)
         f = os.path.join(wt, "ttversions.json"); cur = {"kind": "gordon-ttversions", "versions": []}
         if os.path.exists(f): cur = json.load(io.open(f, encoding="utf-8"))
-        vs = [v for v in cur.get("versions", []) if v.get("id") not in ("published", draft["id"])]
-        out = json.dumps({"kind": "gordon-ttversions", "versions": [pub] + vs + [draft]}, ensure_ascii=False)
+        drop = set(DROP) | {"published", draft["id"]}
+        vs = [v for v in cur.get("versions", []) if v.get("id") not in drop]
+        for d in DROP:
+            if os.path.exists(os.path.join(wt, "tt", d + ".json")): run("rm", "-q", "tt/" + d + ".json", cwd=wt)
+        mine = [] if ONLYPUB else [draft]   # --only-published: רק לרענן את המפורסמת (ולהוריד טיוטות עם --drop)
+        out = json.dumps({"kind": "gordon-ttversions", "versions": [pub] + vs + mine}, ensure_ascii=False)
         assert not re.search(r"\b\d{9}\b", out), "נמצא מספר בן 9 ספרות - לא דוחפים"
         io.open(f, "w", encoding="utf-8").write(out)
         # המערכת של הטיוטה לייבוא בניהול השעות + אינדקס של כל הגרסאות (המפורסמת = master)
         add = ["ttversions.json", "README.md", "index.json"]
-        if tt_json:
+        if tt_json and not ONLYPUB:
             assert not re.search(r"\b\d{9}\b", tt_json), "נמצא מספר בן 9 ספרות במערכת הטיוטה - לא דוחפים"
             os.makedirs(os.path.join(wt, "tt"), exist_ok=True)
             io.open(os.path.join(wt, "tt", draft["id"] + ".json"), "w", encoding="utf-8").write(tt_json); add.append("tt/" + draft["id"] + ".json")
-        idx = [{"id": "published", "name": "המערכת המפורסמת (מה שהמורים רואים)", "status": "published", "url": RAW + "/master/timetable.json"}]
-        for v in vs + [draft]:
+        idx = [{"id": "published", "name": pub["name"].replace(" (המפורסמת)", "") + " (המפורסמת - מה שהמורים רואים)", "status": "published", "url": RAW + "/master/timetable.json"}]
+        for v in vs + mine:
             if os.path.exists(os.path.join(wt, "tt", v["id"] + ".json")):
                 idx.append({"id": v["id"], "name": v["name"], "status": v.get("status", "draft"), "at": v.get("at", ""), "built": v.get("built", ""),
                             "url": RAW + "/drafts/tt/" + v["id"] + ".json"})
@@ -82,13 +86,18 @@ def push_drafts(pub, draft, tt_json=None):
         run("add", *add, cwd=wt)
         if run("diff", "--cached", "--quiet", cwd=wt, ok=True).returncode == 0: print("drafts: אין שינוי"); return
         run("-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "-m",
-            f"טיוטה: {draft['name']} ({draft['built']})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01UHZD12L6CuqA75Jij3NNyF", cwd=wt)
+            (f"המפורסמת: {pub['name']}" if ONLYPUB else f"טיוטה: {draft['name']} ({draft['built']})") + f"\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01UHZD12L6CuqA75Jij3NNyF", cwd=wt)
         r = run("push", "-q", "origin", "HEAD:refs/heads/drafts", cwd=wt, ok=True)
         print("drafts: נדחף לענף drafts ✔" if r.returncode == 0 else "drafts: הדחיפה נכשלה - " + r.stderr[-300:])
     finally:
         run("worktree", "remove", "--force", wt, ok=True); shutil.rmtree(wt, ignore_errors=True)
 
 if __name__ == "__main__":
+    DROP = []
+    while "--drop" in sys.argv:   # --drop <מזהה>: טיוטה שפורסמה/ננטשה יוצאת מענף drafts (מניהול הצוות - מוחקים ידנית)
+        i = sys.argv.index("--drop"); DROP.append(sys.argv[i + 1]); del sys.argv[i:i + 2]
+    ONLYPUB = "--only-published" in sys.argv
+    if ONLYPUB: sys.argv.remove("--only-published")
     DRAFTS = "--drafts" in sys.argv
     if DRAFTS: sys.argv.remove("--drafts")
     if len(sys.argv) < 4: print(__doc__); sys.exit(2)
@@ -97,7 +106,9 @@ if __name__ == "__main__":
     if "--status" in sys.argv: vstatus = sys.argv[sys.argv.index("--status") + 1]; del sys.argv[sys.argv.index("--status"):sys.argv.index("--status") + 2]   # draft = בעבודה, experiment = ניסוי (לצפייה)
     pdir = os.path.join(ROOT, "proposals", prop); bdir = os.path.join(pdir, "build")
     outf = sys.argv[4] if len(sys.argv) > 4 else os.path.join(pdir, "out", f"גרסאות מערכת - {vname}.json")
-    pub = version("published", "המערכת המפורסמת", "published", viewer_data(os.path.join(ROOT, "viewer.html")), constraints(ROOT))
+    try: _PUBN = json.load(io.open(os.path.join(ROOT, "published", "meta.json"), encoding="utf-8")).get("name", "")
+    except Exception: _PUBN = ""
+    pub = version("published", (_PUBN + " (המפורסמת)") if _PUBN else "המערכת המפורסמת", "published", viewer_data(os.path.join(ROOT, "viewer.html")), constraints(ROOT))
     ov = os.path.join(bdir, "_overrides.json")
     draft = version(vid, vname, vstatus, viewer_data(os.path.join(pdir, "out", "viewer.html")),
                     constraints(bdir, ov if os.path.exists(ov) else None))

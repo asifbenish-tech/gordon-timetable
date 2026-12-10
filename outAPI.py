@@ -47,8 +47,11 @@ except Exception: NAMES = {}
 # מיפוי לזיהוי באפליקציה (school-gordon) - נבנה פעם אחת ב-make_viewer
 def _app_map(): return mv.APP_MAP
 
+try: _TT_NAME = json.load(io.open("published/meta.json", encoding="utf-8")).get("name", "")   # שם המערכת המפורסמת
+except Exception: _TT_NAME = ""
 out = {
     "generated": datetime.datetime.now().isoformat(timespec="seconds"),
+    "name": _TT_NAME,
     "days": DAY_NAMES,
     "app_map": _app_map(),
     "full_names": {k: v for k, v in NAMES.items() if v},   # שם פרטי -> שם מלא (מתוך names_map.json)

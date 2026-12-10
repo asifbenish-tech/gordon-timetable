@@ -1480,7 +1480,7 @@ function render(){
   M.innerHTML=names.map(n=>grid(n,src[n],src[n].duty)).join("");
   applyQuery();
 }
-$q("#stamp").textContent="עודכן "+(DATA.built||"");
+$q("#stamp").textContent=(DATA.tt_name?DATA.tt_name+" · ":"")+"עודכן "+(DATA.built||"");
 if(DATA.prop){   // לוח של הצעה: כותרת, סרט וסימוני שינוי
   const pb=document.getElementById("propbanner"); if(pb){pb.textContent=DATA.prop.banner||"הצעה"; pb.hidden=false;}
   const dl=document.getElementById("difflegend"); if(dl) dl.style.display="flex";

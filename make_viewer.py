@@ -618,6 +618,10 @@ data={"cons":_cons,"rules":SYS_RULES,"trules":TR,"util":util,"gaps":gapl,"slotfr
       "days":DAY_NAMES,"legend_sed":{k:v for k,v in SED.items() if "קבוצת" not in k},
       "full_names":_FULLN,"access":_ACCESS,"houses":_HOUSES,"house_teachers":_HT,"app_map":APP_MAP,
       "built":_now().strftime("%d.%m.%Y %H:%M")}
+# שם המערכת המפורסמת (published/meta.json) - בכותרת הלוח, בבורר הגרסאות, ב-timetable.json ובאפליקציות
+try: TT_NAME=json.load(io.open("published/meta.json",encoding="utf-8")).get("name","")
+except Exception: TT_NAME=""
+if TT_NAME and not _os0.environ.get("PROP_BASE"): data["tt_name"]=TT_NAME
 # ניהול משתמשים חי (users_admin/Code.gs) - רק בלוח המפורסם; לוח הצעה נשאר עם הרשימה המוטבעת
 from site_config import USERS_API, USERS_OWNER
 if USERS_API and not _os0.environ.get("PROP_BASE") and not _os0.environ.get("PROP_ACCESS"):
@@ -677,7 +681,7 @@ if _os.environ.get("PROP_BASE"):
     _SWAP=["built","commit","cons","elem","gaps","house_teachers","jun","rules","slotfree","teachers","tfree","trules","util","sol","full_names"]
     data["alt"]={k:_B[k] for k in _SWAP if k in _B}
     data["versions"]=[{"id":"cur","name":(_os.environ.get("PROP_TITLE") or "הגרסה בעבודה")+" (בעבודה)"},
-                      {"id":"alt","name":_os.environ.get("PROP_BASE_NAME","המערכת המפורסמת")}]
+                      {"id":"alt","name":_os.environ.get("PROP_BASE_NAME") or (TT_NAME+" (המפורסמת)" if TT_NAME else "המערכת המפורסמת")}]
     print(f"הצעה: {sum(len(v) for v in _diff.values())} תאים שונים ב-{len(_diff)} כיתות, {len(_tdiff)} מורים")
 
 # ---- גיליון "מערכות מורים" באקסל - מאותו DATA.teachers שהלוח מציג ----
