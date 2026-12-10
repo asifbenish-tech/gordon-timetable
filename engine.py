@@ -1258,8 +1258,11 @@ def _freeze(env, default, keys, lab):
     print(f"{env}: {_n} תאים קפואים")
 _freeze("FREEZEJ","baseline_J.json",x,lambda k:k[2])
 _freeze("FREEZEH","baseline_hat.json",hx,lambda k:f"{k[2]} – {k[3]}")
-if os.environ.get("PINS"):
-    _pins=json.load(io.open(os.environ["PINS"],encoding="utf-8")); _np=0
+_PUBL=os.environ.get("PUBLISHED_LAYER","1")!="0"   # שכבת המפורסם (published/): נעילות + כללים של המערכת המפורסמת
+_pins=(json.load(io.open("published/pins.json",encoding="utf-8")) if _PUBL and os.path.exists("published/pins.json") else [])
+if os.environ.get("PINS"): _pins=_pins+json.load(io.open(os.environ["PINS"],encoding="utf-8"))
+if _pins:
+    _np=0
     for _p in _pins:
         _c,_d,_h,_t,_v=_p["class"],int(_p["day"]),int(_p["hour"]),_p["teacher"],int(_p.get("value",1))
         _k=(_c,(_d,_h),_p["subject"],_t) if "subject" in _p else (_c,(_d,_h),_t)
@@ -1270,6 +1273,9 @@ if os.environ.get("PINS"):
 # EXTRA=<קובץ py>  אילוצים נוספים להצעה: הקובץ רץ כאן עם כל משתני המודל (m, x, hx, hfree, ...).
 # EXTRA_OBJ: איברים שההצעה מוסיפה למטרה (רך) - רשימה ריקה כברירת מחדל
 EXTRA_OBJ=[]
+if _PUBL and os.path.exists("published/extra.py"):
+    exec(compile(io.open("published/extra.py",encoding="utf-8").read(), "published/extra.py", "exec"))
+    print("EXTRA: published/extra.py (המערכת המפורסמת) הוחל")
 if os.environ.get("EXTRA"):
     exec(compile(io.open(os.environ["EXTRA"],encoding="utf-8").read(), os.environ["EXTRA"], "exec"))
     print(f"EXTRA: {os.environ['EXTRA']} הוחל")

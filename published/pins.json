@@ -1,0 +1,24 @@
+[
+ {
+  "class": "ז אלי",
+  "day": 2,
+  "hour": 6,
+  "teacher": "אלי",
+  "subject": "חינוך",
+  "value": 1
+ },
+ {
+  "class": "א אנה",
+  "day": 0,
+  "hour": 1,
+  "teacher": "צופיה",
+  "value": 1
+ },
+ {
+  "class": "ג דליה",
+  "day": 0,
+  "hour": 1,
+  "teacher": "דליה",
+  "value": 1
+ }
+]

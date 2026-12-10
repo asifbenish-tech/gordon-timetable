@@ -525,6 +525,10 @@ ELEM_CORE=[
 ]
 SYS_RULES+= [("— כללי היסוד של היסודי —","קבועים במנוע. כל אחד מהם אפשר לשנות - אמרו לקלוד מה לשנות:")]+ELEM_CORE
 # חוקים מיוחדים של ההצעה/המערכת שבעבודה (proposal.json, שדה rules_doc)
+# החלטות המערכת המפורסמת (published/rules_doc.json) - מוצגות בלשונית האילוצים בכל לוח (גם בהצעות שיוצאות ממנה)
+if _os0.environ.get("PUBLISHED_LAYER","1")!="0" and _os0.path.exists("published/rules_doc.json"):
+    _prd=json.load(io.open("published/rules_doc.json",encoding="utf-8"))
+    if _prd: SYS_RULES+= [("— החלטות המערכת המפורסמת —","מה שנקבע בבקשות המנהל למערכת שמתפרסמת עכשיו:")]+[(r[0],r[1]) for r in _prd if isinstance(r,(list,tuple)) and len(r)>=2]
 if _os0.environ.get("PROP_RULES"):
     SYS_RULES+= [("— חוקים מיוחדים למערכת הזו —","נקבעו בבקשות המנהל עבור המערכת הזו בלבד:")]+[(r[0],r[1]) for r in json.loads(_os0.environ["PROP_RULES"])]
 SYS_RULES.insert(0,("איך משנים חוק?","כל חוק מדיניות מופיע עם מזהה בסוגריים. כדי לכבות, לשנות או למחוק - אמרו לקלוד את המזהה (למשל: \"תכבה את thursday_67\") והשינוי ייכנס בריצה הבאה. החוקים שמורים בקובץ rules.py."))

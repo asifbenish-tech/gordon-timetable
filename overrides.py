@@ -21,11 +21,23 @@ def _conv(v):
         return [_conv(a) for a in v]
     return v
 
+# שכבת המפורסם (published/overrides.json): ההחלטות של המערכת המפורסמת שעוד לא נאפו לקבצי המקור
+# ("מערכת אחרי חנוכה", 10.12.2026). חלה תמיד - בשורש ובכל הצעה - ועליה עקיפות ההצעה (OVERRIDES).
+# PUBLISHED_LAYER=0 מכבה (לבדיקות / שחזור מערכת ישנה).
+PUBLISHED = os.path.join("published", "overrides.json")
+
+def layers():
+    out = []
+    if os.environ.get("PUBLISHED_LAYER", "1") != "0" and os.path.exists(PUBLISHED): out.append(("PUBLISHED", PUBLISHED))
+    if os.environ.get("OVERRIDES"): out.append(("OVERRIDES", os.environ["OVERRIDES"]))
+    return out
+
 def apply(g, section, only=None):
     """only=[שמות]: להחיל שוב רק את אלה, בשקט - אחרי גזירה מחדש של טבלה נגזרת (EVENTS2/HEV מ-REGS),
        כך שעקיפה של REGS מגיעה לטבלה, ועקיפה ישירה של מורה בטבלה עדיין גוברת."""
-    p = os.environ.get("OVERRIDES")
-    if not p: return
+    for label, p in layers(): _apply_file(g, section, only, label, p)
+
+def _apply_file(g, section, only, label, p):
     ov = json.load(io.open(p, encoding="utf-8")).get(section) or {}
     if only is not None: ov = {k: v for k, v in ov.items() if k in only}
     for name, val in ov.items():
@@ -38,4 +50,4 @@ def apply(g, section, only=None):
                 else: cur[k] = x
         else:
             g[name] = val
-    if ov and only is None: print(f"OVERRIDES[{section}]: {', '.join(ov)}")
+    if ov and only is None and label == "OVERRIDES": print(f"OVERRIDES[{section}]: {', '.join(ov)}")
