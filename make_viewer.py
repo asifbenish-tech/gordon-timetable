@@ -626,6 +626,10 @@ if TT_NAME and not _os0.environ.get("PROP_BASE"): data["tt_name"]=TT_NAME
 from site_config import USERS_API, USERS_OWNER
 if USERS_API and not _os0.environ.get("PROP_BASE") and not _os0.environ.get("PROP_ACCESS"):
     data["users_api"] = USERS_API; data["users_owner"] = USERS_OWNER
+    try:
+        from site_config import HUB_WHO as _HW   # כניסה דרך ניהול הצוות - רק בלוח המפורסם (לוחות הצעה - הרשימה המוטבעת בלבד)
+        if _HW: data["hub_who"] = _HW
+    except ImportError: pass
 
 # ---- לוח של הצעה (propose.py): PROP_BASE=<viewer.html מפורסם> [PROP_MID=<הצעת ביניים>] ----
 # מוסיף DATA.diff/DATA.tdiff: תא -> {"was": מה שהיה, "src": ""|"y"} (y = שונה רק בהצעה
