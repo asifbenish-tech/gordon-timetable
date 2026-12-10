@@ -479,25 +479,44 @@ function jsonp(params,ms){
 const HUB_WHO=DATA.hub_who||"";
 let HUBACC={}; try{HUBACC=JSON.parse(localStorage.getItem("gordon_hubacc")||"{}")||{};}catch(e){HUBACC={};}
 function saveHubAcc(){ try{localStorage.setItem("gordon_hubacc",JSON.stringify(HUBACC));}catch(e){} }
+// הרשאה לפי ניהול הצוות: הנהלה - הכל; צוות ניהול - כל מערכות הכיתות והמורים; צוות טיפולי - מערכות הכיתות;
+// כל השאר - המערכת האישית (ומחנך/ת - גם כיתתו/ה). בקשת המנהל 10.12.2026
 function hubEntry(d){
+  const g=d.g||[];
   if(d.r==="admin") return {n:d.n,r:"admin"};
+  if(g.includes("mgmt")||g.some(x=>/צוות ניהול/.test(x))) return {n:d.n,r:"classes",tv:1};
+  if(g.some(x=>/טיפול/.test(x))) return {n:d.n,r:"classes"};
   if(d.r==="coordinator"&&d.h&&DATA.houses&&DATA.houses[d.h]) return {n:d.n,r:"coordinator",h:d.h};
   return {n:d.n,r:"teacher"};
 }
+let HUB_ERR="";   // למה ניהול הצוות לא אישר/ה - מוצג במסך הכניסה
 async function hubWho(h){
+  HUB_ERR="";
   if(!HUB_WHO||!/^[0-9a-f]{64}$/.test(h||"")) return null;
+  let d=null;
   try{
     const r=await fetch(HUB_WHO,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({a:"who",h:h})});
-    const d=await r.json();
-    if(d&&d.ok&&d.n){ HUBACC[h]=hubEntry(d); saveHubAcc(); mergeAccess(); return ACCESS[h]||null; }
-    if(d&&d.gone&&HUBACC[h]){ delete HUBACC[h]; saveHubAcc(); mergeAccess(); }
-  }catch(err){}
+    d=await r.json();
+  }catch(err){ HUB_ERR="לא הצלחתי להתחבר לניהול הצוות - נסו שוב בעוד רגע"; return null; }
+  if(d&&d.ok&&d.n){ HUBACC[h]=hubEntry(d); saveHubAcc(); mergeAccess(); return ACCESS[h]||null; }
+  if(d&&d.gone){ if(HUBACC[h]){ delete HUBACC[h]; saveHubAcc(); mergeAccess(); }
+    HUB_ERR=d.why==="off"?"הכניסה שלך חסומה בניהול הצוות - פנו למנהל/ת":"תעודת הזהות לא רשומה בניהול הצוות - פנו למנהל/ת"; }
+  else HUB_ERR="שרת ניהול הצוות לא עונה כמו שצריך ("+((d&&d.error)||"תשובה לא צפויה")+") - כנראה צריך לעדכן את השרת";
   return null;
+}
+// ההרשאה בפועל: רשימת הלוח, ועליה מה שניהול הצוות נותן (צוות ניהול/טיפולי מקבלים לפחות את מה שהקבוצה נותנת)
+function stronger(base,hub){
+  if(!base) return hub; if(!hub||base.r==="admin") return base;
+  if(hub.r==="classes"&&(base.r==="teacher"||base.r==="coordinator"||(base.r==="classes"&&!base.tv&&hub.tv)||base.r==="custom")) return hub;
+  return base;
 }
 function mergeAccess(){
   const a=Object.assign({},ACCESS_BASE);
-  Object.keys(HUBACC).forEach(h=>{ if(!a[h]) a[h]=HUBACC[h]; });
-  if(USERS_DYN){ Object.keys(USERS_DYN.removed||{}).forEach(h=>{delete a[h];}); Object.assign(a,USERS_DYN.users||{}); }
+
+  if(USERS_DYN){ Object.assign(a,USERS_DYN.users||{}); }
+  const rem=(USERS_DYN&&USERS_DYN.removed)||{};
+  Object.keys(HUBACC).forEach(h=>{ if(!rem[h]) a[h]=stronger(a[h],HUBACC[h]); });   // ניהול הצוות: מוסיף ומרחיב, לא מוריד
+  Object.keys(rem).forEach(h=>{delete a[h];});   // מי שהוסר/ה בעמוד המשתמשים - בחוץ
   ACCESS=a;
 }
 function loadUsers(){
@@ -576,9 +595,9 @@ function showLogin(msg){
       try{
         const hsh=await idHash(document.getElementById("loginid").value);
         await waitUsers();
-        const e=ACCESS[hsh]||await hubWho(hsh);
+        const e=(await hubWho(hsh))||ACCESS[hsh];
         if(e){setUser(hsh);ov.remove();render();}
-        else{document.getElementById("loginerr").textContent="תעודת זהות לא מוכרת (לא ברשימת הלוח ולא בניהול הצוות) - פנו למנהל/ת";}
+        else{document.getElementById("loginerr").textContent=HUB_ERR||"תעודת זהות לא מוכרת - פנו למנהל/ת";}
       }catch(err){document.getElementById("loginerr").textContent="שגיאה בהזדהות: "+err;}
       btn.textContent="כניסה";btn.disabled=false;
     };
@@ -1529,7 +1548,9 @@ if(DATA.prop){   // לוח של הצעה: כותרת, סרט וסימוני שי
   const saved=LS("gordon_auth");
   if(saved&&!ACCESS[saved]&&USERS_API) await waitUsers();   // אולי נוסף/ה בעמוד המשתמשים
   if(saved&&!ACCESS[saved]) await hubWho(saved);
-  if(saved&&ACCESS[saved]){setUser(saved);render(); if(HUBACC[saved]&&!ACCESS_BASE[saved]) hubWho(saved).then(()=>{ if(!ACCESS[saved]){setUser(null);showLogin("ההרשאה שלך ללוח הוסרה - פנו למנהל/ת");render();} });}
+  if(saved&&ACCESS[saved]){setUser(saved);render();
+    hubWho(saved).then(()=>{ if(!ACCESS[saved]){setUser(null);showLogin("ההרשאה שלך ללוח הוסרה - פנו למנהל/ת");render();}
+      else if(JSON.stringify(ACCESS[saved])!==JSON.stringify(USER)){USER=ACCESS[saved];render();} });}
   else{showLogin(saved&&USERS_DYN&&(USERS_DYN.removed||{})[saved]?"ההרשאה שלך ללוח הוסרה - פנו למנהל/ת":"");}
   // כשהרשימה החיה מגיעה: הרשאה שהוסרה - יציאה; הרשאה ששונתה - מתעדכנת מיד
   usersReady.then(()=>{
