@@ -70,7 +70,9 @@ def push_drafts(pub, draft, tt_json=None):
             if os.path.exists(os.path.join(wt, "tt", v["id"] + ".json")):
                 idx.append({"id": v["id"], "name": v["name"], "status": v.get("status", "draft"), "at": v.get("at", ""), "built": v.get("built", ""),
                             "url": RAW + "/drafts/tt/" + v["id"] + ".json"})
-        io.open(os.path.join(wt, "index.json"), "w", encoding="utf-8").write(json.dumps({"kind": "gordon-tt-index", "versions": idx}, ensure_ascii=False, indent=1))
+        try: from site_config import USERS_API as _UA   # שמות המקצועות שהמחנכים כותבים בלוח (קריאה ציבורית: {subjects: {"כיתה|יום,שעה": מקצוע}})
+        except Exception: _UA = ""
+        io.open(os.path.join(wt, "index.json"), "w", encoding="utf-8").write(json.dumps({"kind": "gordon-tt-index", "versions": idx, "subjects_api": _UA}, ensure_ascii=False, indent=1))
         io.open(os.path.join(wt, "README.md"), "w", encoding="utf-8").write(
             "# טיוטות מערכת לניהול הצוות\n\nנכתב ע\"י `version_export.py --drafts`. ניהול הצוות (gordon-users) טוען מכאן טיוטות לבד.\n"
             "לא מה שהמורים רואים (זה master). בלי ת\"ז.\n\n"
