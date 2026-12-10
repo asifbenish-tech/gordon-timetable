@@ -31,7 +31,18 @@ def version(vid, name, status, data, cons):
     return {"id": vid, "name": name, "status": status, "at": datetime.datetime.now().isoformat(timespec="seconds"),
             "built": data.get("built", ""), "teachers": data["teachers"], "full_names": data.get("full_names", {}), "constraints": cons}
 
-def push_drafts(pub, draft):
+RAW = "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable"
+
+def draft_timetable(bdir, overrides):
+    """timetable.json של הטיוטה (אותו פורמט כמו המפורסם - outAPI.py) מתוך תיקיית הבנייה של ההצעה.
+       ניהול השעות מייבא אותו בחלון "ייבוא מערכת שעות" כמו את המפורסם."""
+    env = dict(os.environ); env.pop("OVERRIDES", None)
+    if overrides: env["OVERRIDES"] = overrides
+    r = subprocess.run([sys.executable, "outAPI.py"], cwd=bdir, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0: sys.exit("outAPI נכשל בטיוטה:\n" + (r.stdout + r.stderr)[-1500:])
+    return io.open(os.path.join(bdir, "timetable.json"), encoding="utf-8").read()
+
+def push_drafts(pub, draft, tt_json=None):
     """--drafts: הטיוטה נכנסת לקובץ ttversions.json בענף drafts של הריפו (אישור המנהל 09.12 - הריפו ציבורי, בלי ת"ז).
        ניהול הצוות טוען משם לבד, בכל כניסה של ההנהלה, טיוטה חדשה יותר מזו שבמאגר. טיוטות אחרות בקובץ נשארות."""
     import tempfile, shutil
@@ -48,10 +59,25 @@ def push_drafts(pub, draft):
         out = json.dumps({"kind": "gordon-ttversions", "versions": [pub] + vs + [draft]}, ensure_ascii=False)
         assert not re.search(r"\b\d{9}\b", out), "נמצא מספר בן 9 ספרות - לא דוחפים"
         io.open(f, "w", encoding="utf-8").write(out)
+        # המערכת של הטיוטה לייבוא בניהול השעות + אינדקס של כל הגרסאות (המפורסמת = master)
+        add = ["ttversions.json", "README.md", "index.json"]
+        if tt_json:
+            assert not re.search(r"\b\d{9}\b", tt_json), "נמצא מספר בן 9 ספרות במערכת הטיוטה - לא דוחפים"
+            os.makedirs(os.path.join(wt, "tt"), exist_ok=True)
+            io.open(os.path.join(wt, "tt", draft["id"] + ".json"), "w", encoding="utf-8").write(tt_json); add.append("tt/" + draft["id"] + ".json")
+        idx = [{"id": "published", "name": "המערכת המפורסמת (מה שהמורים רואים)", "status": "published", "url": RAW + "/master/timetable.json"}]
+        for v in vs + [draft]:
+            if os.path.exists(os.path.join(wt, "tt", v["id"] + ".json")):
+                idx.append({"id": v["id"], "name": v["name"], "status": v.get("status", "draft"), "at": v.get("at", ""), "built": v.get("built", ""),
+                            "url": RAW + "/drafts/tt/" + v["id"] + ".json"})
+        io.open(os.path.join(wt, "index.json"), "w", encoding="utf-8").write(json.dumps({"kind": "gordon-tt-index", "versions": idx}, ensure_ascii=False, indent=1))
         io.open(os.path.join(wt, "README.md"), "w", encoding="utf-8").write(
             "# טיוטות מערכת לניהול הצוות\n\nנכתב ע\"י `version_export.py --drafts`. ניהול הצוות (gordon-users) טוען מכאן טיוטות לבד.\n"
-            "לא מה שהמורים רואים (זה master). בלי ת\"ז.\n")
-        run("add", "ttversions.json", "README.md", cwd=wt)
+            "לא מה שהמורים רואים (זה master). בלי ת\"ז.\n\n"
+            "- `ttversions.json` - גרסאות לניהול הצוות (מערכת שבועית לכל איש צוות + אילוצים)\n"
+            "- `tt/<מזהה>.json` - המערכת של כל טיוטה בפורמט של timetable.json (לייבוא בניהול השעות)\n"
+            "- `index.json` - רשימת הגרסאות לבחירה בניהול השעות\n")
+        run("add", *add, cwd=wt)
         if run("diff", "--cached", "--quiet", cwd=wt, ok=True).returncode == 0: print("drafts: אין שינוי"); return
         run("-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "-m",
             f"טיוטה: {draft['name']} ({draft['built']})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01UHZD12L6CuqA75Jij3NNyF", cwd=wt)
@@ -77,4 +103,4 @@ if __name__ == "__main__":
     s = io.open(outf, encoding="utf-8").read()
     assert not re.search(r"\b\d{9}\b", s), "נמצא מספר בן 9 ספרות - לא מייצאים"
     print(f"נכתב: {outf} ({len(s)//1024} KB) · {len(pub['teachers'])} / {len(draft['teachers'])} מורים")
-    if DRAFTS: push_drafts(pub, draft)
+    if DRAFTS: push_drafts(pub, draft, draft_timetable(bdir, ov if os.path.exists(ov) else None))
