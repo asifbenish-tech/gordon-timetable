@@ -162,7 +162,9 @@ m.Add(sum(x[k] for k in x if k[2]=="לייה" and k[0] not in ("ג לייה","ג
 # ==================== מפרט המנהל 08.12 - קשיח: ימים, סדירויות, ה+ו בלי שעה בודדת, תניה+אורנה, ענבל, יפעת. השאר "עדיף" ====================
 import json as _jS, io as _iS
 import os as _osS
-_pj, _ph = ("_pub_J.json", "_pub_hat.json") if _osS.path.exists("_pub_J.json") else ("baseline_J.json", "baseline_hat.json")   # הצעה: המפורסם שהועתק; בשורש: ה-baseline (= המפורסם)
+# העוגן של כללי 08.12 ("כמו במפורסם", "הימים של אביטל"...) = המערכת עד חנוכה, שעליה נכתבו - קבוע (published/anchor_*),
+# לא "מה שמפורסם עכשיו" (אחרי הפרסום אביטל כבר בלי שעות, ויפעת הייתה נשארת בלי ימי עבודה)
+_pj, _ph = "published/anchor_J.json", "published/anchor_hat.json"
 _PJ=_jS.load(_iS.open(_pj,encoding="utf-8")); _PH=_jS.load(_iS.open(_ph,encoding="utf-8"))
 def _pcells(t): return {(c,(int(k[0]),int(k[2]))) for c in _PJ for k,v in _PJ[c].items() if v==t and not k.startswith("5,")}
 def _pdays(t):

@@ -1,0 +1,18 @@
+{
+ "_doc": "פרסום 10.12.2026: 'מערכת אחרי חנוכה' בדיוק כפי שאושרה (v0812g), דרך שכבת המפורסם (published/). קפוא על v0812g.",
+ "title": "פרסום: מערכת אחרי חנוכה",
+ "banner": "הצעה - לפני פרסום",
+ "base": "published",
+ "env": {
+  "STAB": "5000",
+  "STALL": "60"
+ },
+ "freeze_elem": "../leave_solve/v0812g/sol_J.json",
+ "freeze_hat": "../leave_solve/v0812g/sol_hat.json",
+ "tln_base": "../leave_solve/v0812g/tln_map.json",
+ "stab_from": "../leave_solve/v0812g",
+ "access": [
+  "אסיף",
+  "דאפי"
+ ]
+}
