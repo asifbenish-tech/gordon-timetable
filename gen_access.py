@@ -14,6 +14,8 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 SALT = b"gordon-lohot-2026"
 COORDINATORS = {"לייה": "A", "שרית": "B", "אלי": "C"}
+# רואים את כל המערכות (כל הכיתות, כל המורים, לוח סדירויות) - בלי הנהלה מלאה. לייה: בקשת המנהל 11.12.2026
+FULLVIEW = {"לייה"}
 ADMINS = {"אסיף", "דאפי", "צופיה"}   # רואים הכל
 # רואים את מערכות הכיתות (יסודי + חטיבה) בלבד - בלי מערכות המורים,
 # בלי החוסרים ובלי גיליון הצוות.
@@ -57,7 +59,8 @@ for n, idlist in ids.items():
     role = ("coordinator" if n in COORDINATORS else "admin" if n in ADMINS
             else "classes" if n in CLASSVIEW else "teacher")
     e = {"n": n, "r": role}
-    if role == "coordinator": e["h"] = COORDINATORS[n]
+    if n in FULLVIEW: e = {"n": n, "r": "custom", "cls": "*", "t": "all", "sed": 1}
+    if role == "coordinator" and n not in FULLVIEW: e["h"] = COORDINATORS[n]
     if n in PICKERS or role == "admin": e["p"] = 1
     if n in TEACHVIEW: e["tv"] = 1
     for idn in idlist: access[hid(idn)] = e

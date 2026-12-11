@@ -111,8 +111,10 @@
  },
  "dda49f1f48ed5887af5c71a579859d01e1301403c7fea3d221d16e1a0459e1e4": {
   "n": "לייה",
-  "r": "coordinator",
-  "h": "A"
+  "r": "custom",
+  "cls": "*",
+  "t": "all",
+  "sed": 1
  },
  "efe093ff38221415de5b763c9ebf6fbbe37b738772eaf8d65a3fb3c41678c449": {
   "n": "פנינה",
