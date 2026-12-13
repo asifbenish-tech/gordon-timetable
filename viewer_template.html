@@ -528,7 +528,8 @@ function loadUsers(){
 let usersReady=loadUsers();
 const waitUsers=()=>Promise.race([usersReady,new Promise(r=>setTimeout(r,6000))]);
 function isOwner(){ return !!(USERS_API&&USER_H&&USER_H===DATA.users_owner); }
-function setUser(h){ USER_H=h||null; USER=h?ACCESS[h]:null; LS("gordon_auth",h||null); if(h) usersReady.then(()=>syncEditors()); }
+function setUser(h){ if(!h&&typeof DRAFT_ON!=="undefined"&&DRAFT_ON){ LS("gordon_auth",null); location.reload(); return; }
+  USER_H=h||null; USER=h?ACCESS[h]:null; LS("gordon_auth",h||null); if(h){ usersReady.then(()=>syncEditors()); setTimeout(()=>setupDraftPicker(),0); } }
 async function idHash(raw){
   const id=(raw||"").replace(/\D/g,"").padStart(9,"0");
   const enc=new TextEncoder();
@@ -1542,6 +1543,33 @@ if(DATA.prop){   // לוח של הצעה: כותרת, סרט וסימוני שי
       render();
     };
   }
+}
+// ---- בורר טיוטות בלוח המפורסם: רק להנהלה. הטיוטות נטענות מענף drafts (version_export --drafts), לא מוטבעות בלוח ----
+const DRAFT_KEYS=["built","commit","cons","elem","gaps","house_teachers","jun","rules","slotfree","teachers","tfree","trules","util","sol","full_names","diff","tdiff"];
+let DRAFT_PUB=null, DRAFT_ON=false;
+async function setupDraftPicker(){
+  const vp=document.getElementById("verpick");
+  if(DATA.prop||!DATA.drafts_index||!vp||!USER||USER.r!=="admin"||vp.dataset.ready) return;
+  vp.dataset.ready="1";
+  let idx=null; try{ idx=await (await fetch(DATA.drafts_index+"?t="+Date.now(),{cache:"no-store"})).json(); }catch(e){ return; }
+  const ds=((idx&&idx.versions)||[]).filter(v=>v.board);
+  if(!ds.length) return;
+  vp.innerHTML='<option value="">'+esc((DATA.tt_name||"המערכת")+" (המפורסמת)")+'</option>'+ds.map(v=>'<option value="'+esc(v.board)+'">טיוטה: '+esc(v.name)+'</option>').join("");
+  vp.hidden=false;
+  vp.onchange=async()=>{
+    const pb=document.getElementById("propbanner"), dl=document.getElementById("difflegend");
+    if(!DRAFT_PUB){ DRAFT_PUB={}; DRAFT_KEYS.forEach(k=>DRAFT_PUB[k]=DATA[k]); }
+    let src=DRAFT_PUB, nm="";
+    if(vp.value){
+      try{ src=await (await fetch(vp.value+"?t="+Date.now(),{cache:"no-store"})).json(); nm=src.name||""; }
+      catch(e){ alert("לא הצלחתי לטעון את הטיוטה"); vp.value=""; src=DRAFT_PUB; }
+    }
+    DRAFT_KEYS.forEach(k=>{ DATA[k]=(k in src)?src[k]:(k==="diff"||k==="tdiff"?{}:DRAFT_PUB[k]); });
+    DRAFT_ON=!!vp.value;
+    if(pb){ pb.textContent=DRAFT_ON?"טיוטה - לא מפורסם · "+nm:""; pb.hidden=!DRAFT_ON; }
+    if(dl) dl.style.display=DRAFT_ON?"flex":"none";
+    render();
+  };
 }
 (async function(){
   if(!Object.keys(ACCESS).length&&!USERS_API){render();return;}

@@ -9,3 +9,5 @@ USERS_OWNER = "41f9510f74c6f9b8cbce9d8e4e8935e07529928654e13e3261cd25397b4c2794"
 # כניסה ללוח דרך ניהול הצוות (10.12.2026): מי שלא ברשימת הלוח נבדק/ת בשרת הכניסה של ניהול הצוות (adgordon/server,
 # פעולה who - גיבוב אחד, בלי מייל). ניהול הצוות = המקום היחיד שבו מוסיפים אנשים וגם ת"ז. ריק = כמו קודם.
 HUB_WHO = "https://script.google.com/macros/s/AKfycbybc8g3EQJ0Ki6YLg7WWwhsUGi_KlIEWcciPugCN0voO1S1INHxTZDHQ5oiPy64gLe0/exec"
+# בורר הטיוטות בלוח המפורסם (רק להנהלה): רשימת הטיוטות בענף drafts (version_export --drafts). ריק = בלי בורר
+DRAFTS_INDEX = "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/index.json"

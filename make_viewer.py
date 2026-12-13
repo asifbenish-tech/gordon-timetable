@@ -629,6 +629,8 @@ if USERS_API and not _os0.environ.get("PROP_BASE") and not _os0.environ.get("PRO
     try:
         from site_config import HUB_WHO as _HW   # כניסה דרך ניהול הצוות - רק בלוח המפורסם (לוחות הצעה - הרשימה המוטבעת בלבד)
         if _HW: data["hub_who"] = _HW
+        from site_config import DRAFTS_INDEX as _DI   # בורר טיוטות להנהלה - רק בלוח המפורסם
+        if _DI: data["drafts_index"] = _DI
     except ImportError: pass
 
 # ---- לוח של הצעה (propose.py): PROP_BASE=<viewer.html מפורסם> [PROP_MID=<הצעת ביניים>] ----

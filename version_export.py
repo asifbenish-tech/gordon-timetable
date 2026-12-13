@@ -42,7 +42,16 @@ def draft_timetable(bdir, overrides):
     if r.returncode != 0: sys.exit("outAPI נכשל בטיוטה:\n" + (r.stdout + r.stderr)[-1500:])
     return io.open(os.path.join(bdir, "timetable.json"), encoding="utf-8").read()
 
-def push_drafts(pub, draft, tt_json=None):
+BOARD_KEYS = ["built","commit","cons","elem","gaps","house_teachers","jun","rules","slotfree","teachers","tfree","trules","util","sol","full_names","diff","tdiff"]
+
+def board_package(viewer_path, name):
+    """חבילת לוח לטיוטה: המפתחות של DATA שהלוח המפורסם מחליף כשההנהלה בוחרת בטיוטה (בורר הגרסאות בלוח)."""
+    d = viewer_data(viewer_path)
+    pk = {k: d[k] for k in BOARD_KEYS if k in d}
+    pk["name"] = name
+    return json.dumps(pk, ensure_ascii=False)
+
+def push_drafts(pub, draft, tt_json=None, board_json=None):
     """--drafts: הטיוטה נכנסת לקובץ ttversions.json בענף drafts של הריפו (אישור המנהל 09.12 - הריפו ציבורי, בלי ת"ז).
        ניהול הצוות טוען משם לבד, בכל כניסה של ההנהלה, טיוטה חדשה יותר מזו שבמאגר. טיוטות אחרות בקובץ נשארות."""
     import tempfile, shutil
@@ -69,11 +78,18 @@ def push_drafts(pub, draft, tt_json=None):
             assert not re.search(r"\b\d{9}\b", tt_json), "נמצא מספר בן 9 ספרות במערכת הטיוטה - לא דוחפים"
             os.makedirs(os.path.join(wt, "tt"), exist_ok=True)
             io.open(os.path.join(wt, "tt", draft["id"] + ".json"), "w", encoding="utf-8").write(tt_json); add.append("tt/" + draft["id"] + ".json")
+        if board_json and not ONLYPUB:
+            assert not re.search(r"\b\d{9}\b", board_json), "נמצא מספר בן 9 ספרות בלוח הטיוטה - לא דוחפים"
+            os.makedirs(os.path.join(wt, "boards"), exist_ok=True)
+            io.open(os.path.join(wt, "boards", draft["id"] + ".json"), "w", encoding="utf-8").write(board_json); add.append("boards/" + draft["id"] + ".json")
+        for d in DROP:
+            if os.path.exists(os.path.join(wt, "boards", d + ".json")): run("rm", "-q", "boards/" + d + ".json", cwd=wt)
         idx = [{"id": "published", "name": pub["name"].replace(" (המפורסמת)", "") + " (המפורסמת - מה שהמורים רואים)", "status": "published", "url": RAW + "/master/timetable.json"}]
         for v in vs + mine:
             if os.path.exists(os.path.join(wt, "tt", v["id"] + ".json")):
                 idx.append({"id": v["id"], "name": v["name"], "status": v.get("status", "draft"), "at": v.get("at", ""), "built": v.get("built", ""),
-                            "url": RAW + "/drafts/tt/" + v["id"] + ".json"})
+                            "url": RAW + "/drafts/tt/" + v["id"] + ".json",
+                            **({"board": RAW + "/drafts/boards/" + v["id"] + ".json"} if os.path.exists(os.path.join(wt, "boards", v["id"] + ".json")) else {})})
         try: from site_config import USERS_API as _UA   # שמות המקצועות שהמחנכים כותבים בלוח (קריאה ציבורית: {subjects: {"כיתה|יום,שעה": מקצוע}})
         except Exception: _UA = ""
         io.open(os.path.join(wt, "index.json"), "w", encoding="utf-8").write(json.dumps({"kind": "gordon-tt-index", "versions": idx, "subjects_api": _UA}, ensure_ascii=False, indent=1))
@@ -116,4 +132,5 @@ if __name__ == "__main__":
     s = io.open(outf, encoding="utf-8").read()
     assert not re.search(r"\b\d{9}\b", s), "נמצא מספר בן 9 ספרות - לא מייצאים"
     print(f"נכתב: {outf} ({len(s)//1024} KB) · {len(pub['teachers'])} / {len(draft['teachers'])} מורים")
-    if DRAFTS: push_drafts(pub, draft, draft_timetable(bdir, ov if os.path.exists(ov) else None))
+    if DRAFTS: push_drafts(pub, draft, draft_timetable(bdir, ov if os.path.exists(ov) else None),
+                           board_package(os.path.join(pdir, "out", "viewer.html"), vname))
