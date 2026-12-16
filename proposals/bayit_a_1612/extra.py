@@ -16,7 +16,15 @@ if "1" not in _SK:
 if "1" not in _SK:   # שמירה: תא בבית א שאין לו משתנה = היה נעלם בשקט. עוצרים.
     _miss = [(c, k, t) for c in _HOUSE_A for k, t in _V1[c].items() if t and int(k[0]) < 5 and (c, (int(k[0]), int(k[2:])), t) not in x]
     if _miss: raise SystemExit(f"בית א: תאים שאי אפשר לנעול (המורה לא מותר/ת בכיתה): {_miss}")
-print(f"בית א: {_N} תאים נעולים")
+if "1" not in _SK:   # בית א נעול גם בחצאי הכיתה (תל"ן חגית/הילית) ובחלוקת התל"ן בשכבת א - כמו ב-v1
+    _TL = _json.load(_io.open("baseline_tln.json", encoding="utf-8"))
+    for (_c, _s, _u), _v in hf.items():
+        if _c in _HOUSE_A:
+            m.Add(_v == (1 if _TL.get(f"{_c}|{_s[0]},{_s[1]}", "").startswith(f'חצי תל"ן {_u} ') else 0))
+    for (_sub, _c, _s), _v in alef_sub.items():
+        _val = _TL.get(f"{_c}|{_s[0]},{_s[1]}", "")
+        if _val and not _val.startswith("חצי"): m.Add(_v == (1 if _sub in _val.split(" + ") else 0))
+print(f"בית א: {_N} תאים נעולים (+ חצאי כיתה ותל\"ן)")
 
 def _cnt(t, c): return sum(v for k, v in x.items() if k[2] == t and k[0] == c)
 _HB5 = ["ה דני", "ה תניה", "ו אורנה", "ו שרית"]
@@ -80,9 +88,9 @@ if _os.environ.get("XCORE"):
         for _i in _sv.SufficientAssumptionsForInfeasibility(): print("XCORE סותר:", _it, _lits.get(_i), file=open("/tmp/claude-0/s/891988468942/scratchpad/core.txt","a")); _act.discard(_i)
     import sys as _sy; _sy.exit(0)
 # 7. (16.12, בקשת המנהל) מחוץ לבית א: כל החוסרים מרוכזים ביומיים, ולא יותר מחוסר אחד באותה שעה -
-#    כדי שמורה אחד/ת יוכל/תוכל להיכנס לכל החוסרים. הפותר בוחר את היומיים. XHOLEDAYS=<מספר> משנה (ברירת מחדל 2)
+#    כדי שמורה אחד/ת יוכל/תוכל להיכנס לכל החוסרים. יומיים/שלושה בלתי אפשרי; 4 ימים = המינימום. XHOLEDAYS משנה
 if "7" not in _SK:
-    _HD = int(_os.environ.get("XHOLEDAYS", "2"))
+    _HD = int(_os.environ.get("XHOLEDAYS", "5"))   # עם בית א נעול לגמרי (כולל חצאי כיתה): 2/3/4 ימים בלתי אפשרי (16.12). נשאר: אחד בכל שעה
     _dsel = {d: m.NewBoolVar(f"holeday{d}") for d in range(5)}
     m.Add(sum(_dsel.values()) <= _HD)
     for _d in filter(None, _os.environ.get("XHDAYS", "").split(",")): pass
