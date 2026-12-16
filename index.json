@@ -8,13 +8,13 @@
    "url": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/master/timetable.json"
   },
   {
-   "id": "after_hanukkah_fixes",
-   "name": "תיקונים של מערכת אחרי חנוכה",
+   "id": "bayit_a_1612",
+   "name": "שינויים של מערכת חנוכה 16.12",
    "status": "draft",
-   "at": "2026-12-16T07:13:56",
-   "built": "16.12.2026 09:13",
-   "url": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/tt/after_hanukkah_fixes.json",
-   "board": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/boards/after_hanukkah_fixes.json"
+   "at": "2026-12-16T07:44:19",
+   "built": "16.12.2026 09:44",
+   "url": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/tt/bayit_a_1612.json",
+   "board": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/boards/bayit_a_1612.json"
   }
  ],
  "subjects_api": "https://script.google.com/macros/s/AKfycbwJyZr8roh7yF0P32iXu2MgMoz95K62urGr_BAVOeAsWhMjqP-J3JQP87XKZanTpxNI/exec"
