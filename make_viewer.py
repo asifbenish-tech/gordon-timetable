@@ -65,6 +65,12 @@ def _home_busy(hr, c, d, h):
 # הצעה עם החלפה ישירה (subst.py): תאים בלי מורה ותאים שבהם המורה שנכנס/ה אינו/ה פנוי/ה
 try: FLAGS = json.load(io.open("_flags.json", encoding="utf-8"))
 except Exception: FLAGS = {}
+# שם שיעור שנקבע בהחלפה ישירה (subst.py "set" עם label, או "" כשהמורה הקבוע/ה יצא/ה) - גובר על LESSON_LABEL
+try: _LABELS = json.load(io.open("_labels.json", encoding="utf-8"))
+except Exception: _LABELS = {}
+def _lesson_label(c, d, h):
+    k = f"{c}|{d},{h}"
+    return _LABELS[k] if k in _LABELS else LESSON_LABEL.get((c, (d, h)))
 elem={}
 for c in CLASSES:
     cells={}
@@ -78,7 +84,7 @@ for c in CLASSES:
             else:   cell["t"]=HOMEROOM[c]; cell["s"]="מחנך/ת הכיתה - זמני"; cell["k"]="hole"
         elif f"{c}|{k}" in FIL: cell["k"]="fill"
         if t==HOMEROOM[c]: cell["k"]="home"
-        if t and (c,(d,h)) in LESSON_LABEL: cell["s"]=LESSON_LABEL[(c,(d,h))]
+        if t and _lesson_label(c,d,h): cell["s"]=_lesson_label(c,d,h)
         _tk=f"{c}|{k}"
         if t and t!='תל"ן' and _tk in TLN and TLN[_tk].startswith("חצי"):
             _tu=TLN[_tk].split('חצי תל"ן ')[1].split(" · ")[0]
@@ -193,7 +199,7 @@ for c in CLASSES:
         t=S[c][f"{d},{h}"]
         if t and t!='תל"ן':
             _u=_half_tln(c,d,h)
-            _lb=LESSON_LABEL.get((c,(d,h)))
+            _lb=_lesson_label(c,d,h)
             add_t(t,"יסודי",d,h,f"{c} · חצי כיתה עם {_u}" if _u else (f"{c} · {_lb}" if _lb else c))
 for k,v in TLN.items():
     c,sl=k.split("|"); d,h=map(int,sl.split(","))

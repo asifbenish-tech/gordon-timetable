@@ -4,14 +4,14 @@
    קלט: SUBST=<json>   {"absent":  {"<מורה>": "<סיבה>"},              -> התאים שלו/ה: "חסר מורה"
                          "release": [{"teacher","classes","reason"}],   -> מורה שמשתחרר/ת מכיתות
                          "replace": [{"from","to","classes","slots"?}],  -> מי נכנס/ת במקום
-                         "set": [{"class","day","hour","teacher","reason"?}],  -> תא בודד (לפני ההחלפות)
+                         "set": [{"class","day","hour","teacher","from"?,"label"?,"reason"?}],  -> תא בודד (לפני ההחלפות)
                          "co_remove": ["anna|2,1", ...]}  -> שעות "מקבילה" של צופיה (co_zofia3.json) שמתבטלות
    סדר: release, replace, absent. כל מה שלא הוחלף נשאר "חסר מורה" עם הסיבה.
    פלט: sol_J.json ו-tln_map.json מעודכנים, _flags.json (תא -> סיבה, ללוח), subst_report.txt.
    יסודי בלבד (כרגע כל ההחלפות ביסודי). לא נוגע בשום קובץ של הריפו - רק בתיקיית הבנייה."""
 import io, json, os, sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-from data2 import CLASSES, SLOTS, DAY_NAMES, DAYS_OFF2, UNAVAIL2, TCONS, NIHUL, load_sed
+from data2 import CLASSES, SLOTS, DAY_NAMES, DAYS_OFF2, UNAVAIL2, TCONS, NIHUL, load_sed, LESSON_LABEL, FIXED_LESSONS
 from hdata import HCLASSES
 
 CFG = json.load(io.open(os.environ["SUBST"], encoding="utf-8"))
@@ -49,10 +49,16 @@ for r in CFG.get("release", []):
                 log.append(f"שחרור  {c} | {DAY_NAMES[d]} ש{h}: {r['teacher']} ← חסר מורה ({r['reason']})")
 
 changed = []        # (כיתה, d, h, המורה החדש/ה)
+labels = {}         # "כיתה|d,h" -> שם שיעור ("" = בלי) - גובר על LESSON_LABEL בלוח (_labels.json)
+warns = []
 # 1ב. תא בודד: מי מלמד/ת בו (או "חסר מורה" עם סיבה)
 for r in CFG.get("set", []):
     c, d, h, t = r["class"], r["day"], r["hour"], r["teacher"]
     old = S[c].get(K(d, h)); S[c][K(d, h)] = t
+    if r.get("from") and old != r["from"]:   # השינוי נעשה בלוח מול מורה אחר/ת - לא להחיל בשקט
+        warns.append(f"⚠ {c} | {DAY_NAMES[d]} ש{h}: בבקשה כתוב '{r['from']}', בפועל '{old}'")
+    if "label" in r: labels[f"{c}|{K(d, h)}"] = r["label"]                    # שם השיעור בתא (למשל משחקי חשיבה)
+    elif (c, (d, h)) in LESSON_LABEL and FIXED_LESSONS[(c, (d, h))][0] != t: labels[f"{c}|{K(d, h)}"] = ""   # המורה הקבוע יצא
     if t == HOLE: flag(c, K(d, h), "hole", r.get("reason", ""))
     else: changed.append((c, d, h, t))
     log.append(f"תא     {c} | {DAY_NAMES[d]} ש{h}: {old} ← {t}" + (f" ({r['reason']})" if r.get("reason") else ""))
@@ -111,7 +117,8 @@ def conflicts(t, c, d, h):
     if d == 2 and t in NIHUL and h in SED.get("ישיבת ניהול שלישי", []): out.append(f"{t} בישיבת ניהול")
     return out
 
-for c, d, h, t in changed:
+for c, d, h, t in dict.fromkeys(changed):
+    if S[c].get(K(d, h)) != t: continue   # תא שהשתנה שוב אחר כך (שרשרת החלפות) - נבדק רק המצב הסופי
     for msg in conflicts(t, c, d, h):
         flag(c, K(d, h), "conflict", msg)
 
@@ -122,13 +129,26 @@ for t in sorted({r["to"] for r in CFG.get("replace", [])}):
         if t in v.replace('חצי תל"ן ', "").split(" · ")[0].split(" + ") and DAY_NAMES[d] in DAYS_OFF2.get(t, []):
             flag(c2, k2, "conflict", f'התל"ן של {t} ביום החופש שלה/ו')
 
+# תאי כיסוי (fills.json: "כיתה|d,h" -> מורה החטיבה שמכסה): תא שהמורה בו השתנה כבר אינו הכיסוי ההוא;
+# מורה כיסוי (למשל צבי) שנכנס/ה לתא חדש - מסומן/ת ככיסוי כמו בשאר התאים שלו/ה
+try:
+    FIL = json.load(io.open("fills.json", encoding="utf-8"))
+    fillers = set(FIL.values())
+    for c in CLASSES:
+        for (d, h) in SLOTS:
+            k = f"{c}|{K(d, h)}"; t = S[c].get(K(d, h))
+            if k in FIL and FIL[k] != t: del FIL[k]
+            elif k not in FIL and t in fillers and (c, d, h, t) in changed: FIL[k] = t
+    json.dump(FIL, io.open("fills.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+except FileNotFoundError: pass
 json.dump(S, io.open("sol_J.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 json.dump(TLN, io.open("tln_map.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 json.dump(CO, io.open("co_zofia3.json", "w", encoding="utf-8"), ensure_ascii=False)
 json.dump(flags, io.open("_flags.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+json.dump(labels, io.open("_labels.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 
 # דוח: חוסרים ובעיות, לפי כיתה ושעה
-rep = ["== החלפות ==", *log, "", "== תאים בעייתיים (המורה אינו/ה פנוי/ה) =="]
+rep = ["== החלפות ==", *log, "", *(["== אזהרות ==", *warns, ""] if warns else []), "== תאים בעייתיים (המורה אינו/ה פנוי/ה) =="]
 ordc = {c: i for i, c in enumerate(CLASSES)}
 items = sorted(((c, k, f) for c, m in flags.items() for k, f in m.items()),
                key=lambda z: (ordc.get(z[0], 99), tuple(map(int, z[1].split(",")))))
