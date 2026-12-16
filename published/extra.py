@@ -30,6 +30,7 @@ _lw = m.NewBoolVar("liat_wed")
 for _k in [k for k in x if k[2] == "ליאת" and k[1][0] == 3]: m.Add(x[_k] <= _lw)
 for _b in _ld: m.Add(_b <= _lw)
 
+_MIN2_EX = {tuple(p) for p in MIN2_EXEMPT}   # data2: זוגות מורה-כיתה שהמנהל ביקש להם שעה אחת
 # ---- ניר: שלישי (מגמה) + עד יומיים נוספים; בכל כיתה שהוא נכנס אליה - לפחות שעתיים ----
 _nd = []
 for _d in (0, 1, 3, 4):
@@ -38,7 +39,7 @@ for _d in (0, 1, 3, 4):
 m.Add(sum(_nd) <= 2)
 for _c in CLASSES:
     _v = [x[k] for k in x if k[2] == "ניר" and k[0] == _c]
-    if _v:
+    if _v and ("ניר", _c) not in _MIN2_EX:
         _u = m.NewBoolVar(f"nir_in_{_c}")
         m.Add(sum(_v) >= 2).OnlyEnforceIf(_u); m.Add(sum(_v) == 0).OnlyEnforceIf(_u.Not())
 
@@ -103,7 +104,7 @@ _MIN2_SKIP = {"פאני", "חסן", 'תל"ן', "אופיר"} | {t for (t, _l) in
 _nm2 = 0
 for _c in CLASSES:
     for _t in sorted(allowed[_c]):
-        if _t in _MIN2_SKIP or _t == HOMEROOM.get(_c): continue
+        if _t in _MIN2_SKIP or _t == HOMEROOM.get(_c) or (_t, _c) in _MIN2_EX: continue
         _v = [x[(_c, s2, _t)] for s2 in NONFRI if (_c, s2, _t) in x]
         if len(_v) < 2:
             for _vv in _v: m.Add(_vv == 0)
@@ -149,12 +150,12 @@ for _c, _t in HOMEROOM.items():
 pass   # 07.12: הקבוצות לא חייבות להיות שוות - 7 עד 11 בכל קבוצה (CIRCLE_SIZE)
 
 # ---- ניר (07.12, המנהל): אותן שעות בכיתות המקבילות - ה דני = ה תניה, ו אורנה = ו שרית ----
-for _p1, _p2 in (("ה דני","ה תניה"), ("ו אורנה","ו שרית")):
+for _p1, _p2 in ((("ה דני","ה תניה"), ("ו אורנה","ו שרית")) if NIR_PARALLEL else ()):
     m.Add(sum(x[k] for k in x if k[2]=="ניר" and k[0]==_p1) == sum(x[k] for k in x if k[2]=="ניר" and k[0]==_p2))
 
 # ---- לייה / אורנה (07.12, המנהל): לייה שעתיים בג דליה ולא בו אורנה; אורנה בכיתתה ולא בג דליה ----
 def _cnt(_t,_c): return sum(x[k] for k in x if k[2]==_t and k[0]==_c)
-m.Add(_cnt("לייה","ו אורנה")==0); m.Add(_cnt("לייה","ג דליה")==2); m.Add(_cnt("אורנה","ג דליה")==0)
+m.Add(_cnt("לייה","ו אורנה")==0); m.Add(_cnt("לייה","ג דליה")==LEAH_DALIA_HOURS); m.Add(_cnt("אורנה","ג דליה")==0)
 # המנהל: אורנה רק בכיתתה; לייה רק בכיתתה ובג דליה
 m.Add(sum(x[k] for k in x if k[2]=="אורנה" and k[0]!="ו אורנה")==0)
 m.Add(sum(x[k] for k in x if k[2]=="לייה" and k[0] not in ("ג לייה","ג דליה"))==0)
@@ -184,7 +185,7 @@ for _k in [k for k in x if k[2]=="יפעת" and k[1][0] not in _pdays("אביט�
 # --- קשיח 3: ה+ו - אין מורה לשעה אחת (חוץ מאופיר: שעה אחת בכל כיתת ו) ---
 for _c in [c for c in CLASSES if c[0] in "הו"]:
     for _t in sorted(allowed[_c]):
-        if _t in ("אופיר",'תל"ן') or _t==HOMEROOM.get(_c): continue
+        if _t in ("אופיר",'תל"ן') or _t==HOMEROOM.get(_c) or (_t,_c) in _MIN2_EX: continue
         _v=_cls(_t,_c)
         if not _v: continue
         _in=m.NewBoolVar(f"hv2_{_t}_{_c}"); m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
