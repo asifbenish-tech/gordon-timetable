@@ -188,6 +188,10 @@ td.miss{background:#F7C6C1 !important;outline:2px solid #B3261E;outline-offset:-
 td.chg.src-y{outline-color:#6A1B9A}
 td .was{display:block;color:#B3261E;font-size:.68rem;text-decoration:line-through}
 td.src-y .was{color:#6A1B9A}
+td.medit{outline:2px dashed #7A4DB8 !important;outline-offset:-2px;background:#F3EEFA !important}
+td.medit .was{color:#5B3A99}
+#editsbtn{border:1px solid #7A4DB8;background:#7A4DB8;color:#fff;border-radius:.5rem;padding:.25rem .7rem;font:700 .85rem Heebo;cursor:pointer;margin-inline-start:.4rem}
+button.edb{border:1px solid #7A4DB8;background:#F3EEFA;color:#3E2A66;border-radius:.5rem;padding:.3rem .7rem;font:700 .85rem Heebo;cursor:pointer;margin:.15rem}
 .chgsum{margin-top:.4rem;font-size:.82rem;color:var(--muted)} .chgsum b{color:#B3261E} .chgsum b.y{color:#6A1B9A}
 #difflegend{display:none;gap:1rem;font-size:.78rem;color:var(--muted);margin-top:.4rem}
 #difflegend i{display:inline-block;width:.9rem;height:.9rem;border:2px solid #B3261E;border-radius:.2rem;vertical-align:middle;margin-inline-end:.3rem}
@@ -719,6 +723,7 @@ function cellHtml(c,info,extraCls,cls,key){
   if(c.flag){ inner+='<span class="flag">⚠ '+c.flag+'</span>'; extraCls=(extraCls||"")+' flagged'; }
   else if(DATA.prop&&c.t==="חסר מורה") extraCls=(extraCls||"")+' miss';
   if(cls&&key&&PINS().some(p=>p.class===cls&&(p.day+","+p.hour)===key)) extraCls=(extraCls||"")+' pend';
+  if(c._was!==undefined){ inner+='<span class="was">היה: '+(c._was||'—')+' · שינוי ידני</span>'; extraCls=(extraCls||'')+' medit'; }
   const dch=(DATA.diff||{})[cls]&&DATA.diff[cls][key];
   if(dch){ inner+='<span class="was">היה: '+dch.was+'</span>'; extraCls=(extraCls||"")+' chg'+(dch.src==="y"?' src-y':'')+((c.flag||c.t==="חסר מורה")?'':' chg-ok'); }
   // כל מנהל/ת מקבל/ת את זה, וכן מי שסומן/ה במפורש (PICKERS ב-gen_access)
@@ -782,6 +787,21 @@ function slotPanel(cls,key){
     html+=sec(nm(who)+" פנוי/ה גם בשעות האלה (להזזת השיעור)"+q,
       slots.length?slots.map(chip).join(""):'<span style="color:var(--muted);font-size:.85rem">אין שעה פנויה בשבוע.</span>');
   }
+  // ---- שינוי על המקום: נראה מיד בלוח (רק בדפדפן הזה), בלי להריץ את הפותר ----
+  {
+    const enc=o=>encodeURIComponent(JSON.stringify(o));
+    let eb='';
+    if(who&&who!=="חסר מורה"&&!/^תל"ן/.test(who)&&!who.includes(" + ")){
+      others.forEach(o=>{const i=o.indexOf(": "); const c2=o.slice(0,i), t2=o.slice(i+2); if(t2.includes(" + ")) return;
+        eb+='<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:who,to:t2},{cls:c2,key:key,from:t2,to:who}])+'">⇄ '+nm(who)+' ↔ '+nm(t2)+' ('+c2+')</button>';});
+      const cand=[...new Set(sf.free.map(z=>z.t).concat(sf.full))].filter(t=>t!==who);
+      if(cand.length) eb+='<div style="font-size:.8rem;color:var(--muted);margin:.35rem 0 .1rem">או לשים מורה פנוי/ה במקום '+nm(who)+':</div>'+
+        cand.map(t=>'<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:who,to:t}])+'">↪ '+nm(t)+'</button>').join("");
+    }
+    if(cell._was!==undefined) eb+='<div style="margin-top:.35rem"><button class="pinb" data-editundo="'+enc({cls:cls,key:key})+'">↩ לבטל את השינוי בתא הזה</button></div>';
+    const at=html.indexOf('</div>',html.indexOf('כרגע: '))+6;
+    html=html.slice(0,at)+sec("✏️ שינוי על המקום (נראה מיד בלוח, רק אצלך)", eb||'<span style="color:var(--muted);font-size:.85rem">אין אפשרות החלפה בתא הזה.</span>')+html.slice(at);
+  }
   // ---- מצב עריכה: בקשות נעילה להרצה הבאה (נשמרות בדפדפן, מיוצאות כ-PINS ל-propose.py) ----
   const cur=(DATA.elem[cls]||DATA.jun[cls]).cells[key]||{}; const isJun=!!DATA.jun[cls];
   const [pd,ph]=key.split(",").map(Number);
@@ -792,10 +812,10 @@ function slotPanel(cls,key){
   others.forEach(o=>{const i=o.indexOf(": "); const c2=o.slice(0,i), t2=o.slice(i+2); const cc=DATA[DATA.jun[c2]?"jun":"elem"][c2].cells[key]||{};
     const j2=!!DATA.jun[c2];
     pb+='<button class="pinb" data-pin=\''+JSON.stringify([JSON.parse(mk(cls,t2,isJun?cc.t:"",1)),JSON.parse(mk(c2,who||"",j2?cur.t:"",who?1:0))])+'\'>⇄ להחליף עם '+c2+' ('+nm(t2)+')</button>';});
-  html+=sec("בקשת שינוי להרצה הבאה (נשמר בדפדפן; ייצוא בכפתור 🔒 בכותרת)", pb||'<span style="color:var(--muted);font-size:.85rem">אין מה לנעול בתא ריק.</span>');
+  html+=sec("בקשה לפותר - להרצה מחדש של כל המערכת (🔒 בכותרת)", pb||'<span style="color:var(--muted);font-size:.85rem">אין מה לנעול בתא ריק.</span>');
   if(canEditSubj(cls)) html+='<div style="margin:.2rem 0 .7rem"><button class="pinb" id="subjfrompanel">✏️ שם המקצוע בתא'+(subjOf(cls,key)?' ('+subjOf(cls,key)+')':'')+'</button></div>';
   html+='<div style="color:var(--muted);font-size:.8rem;border-top:1px solid var(--line);padding-top:.5rem;margin-top:.3rem">'+
-        'זו תצוגת מידע בלבד — היא לא משנה את המערכת. בקשות נעילה נאספות ומיוצאות כקובץ PINS להצעה (propose.py).</div>';
+        'שינוי על המקום נראה מיד בלוח, רק בדפדפן הזה ורק לך. כדי שייכנס לטיוטה באמת: ✏️ בכותרת ← העתקה ← לשלוח ל-Claude. בקשות לפותר (🔒) הן להרצה מחדש של כל המערכת.</div>';
   infoModal(html);
   const sb=document.getElementById("subjfrompanel");
   if(sb) sb.onclick=()=>{ const ov=sb.closest("div[style*='position:fixed']"); if(ov) ov.remove(); subjModal(cls,key); };
@@ -824,6 +844,82 @@ document.addEventListener("click",e=>{
   if(b.dataset.pindel!==undefined){ const cur=PINS(); cur.splice(+b.dataset.pindel,1); LS("gordon_pins",JSON.stringify(cur)); document.querySelectorAll("body > div").forEach(d=>{if(d.style.position==="fixed")d.remove();}); pinsBtn(); render(); pinsModal(); return; }
   let v=JSON.parse(b.dataset.pin); if(!Array.isArray(v)) v=[v]; addPins(v);
   document.querySelectorAll("body > div").forEach(d=>{if(d.style.position==="fixed")d.remove();});
+});
+// ---- שינויים על המקום (הנהלה): נראים מיד בלוח, נשמרים רק בדפדפן הזה, לא מתפרסמים ----
+// לכל גרסה (המפורסמת / טיוטה / לוח הצעה) רשימה משלה: [{g, cls, key, from, to}] (g = קבוצה: החלפה = שתי שורות).
+// הנתונים המקוריים של כל גרסה נשמרים בצד (EDIT_SNAPS), והשינויים מוחלים מחדש בכל ציור - כך ביטול מחזיר בדיוק.
+const EDIT_SNAPS={};
+function editVer(){
+  if(DATA.prop) return "prop:"+document.title;
+  const vp=document.getElementById("verpick");
+  return (vp&&vp.value)?"draft:"+vp.value.replace(/^.*\//,"").replace(/\.json$/,""):"published";
+}
+const EDITS_ALL=()=>{try{return JSON.parse(LS("gordon_edits")||"{}")||{};}catch(e){return {};}};
+const EDITS=()=>EDITS_ALL()[editVer()]||[];
+function saveEdits(list){ const a=EDITS_ALL(); if(list.length) a[editVer()]=list; else delete a[editVer()]; LS("gordon_edits",Object.keys(a).length?JSON.stringify(a):null); }
+const isAdminU=()=>!!(USER&&(USER.p||USER.r==="admin"));
+function applyEdits(){
+  const v=editVer(), list=isAdminU()?EDITS():[];
+  let sn=EDIT_SNAPS[v];
+  if(!list.length&&!sn) return;
+  if(!sn||sn.live!==DATA.elem) sn=EDIT_SNAPS[v]={base:JSON.stringify({elem:DATA.elem,jun:DATA.jun,teachers:DATA.teachers,util:DATA.util||[]})};
+  const b=JSON.parse(sn.base);
+  DATA.elem=b.elem; DATA.jun=b.jun; DATA.teachers=b.teachers; DATA.util=b.util; sn.live=DATA.elem;
+  list.forEach(applyOne);
+}
+function applyOne(e){
+  const side=DATA.elem[e.cls]?"elem":(DATA.jun[e.cls]?"jun":null); if(!side) return;
+  const c=DATA[side][e.cls].cells[e.key]; if(!c) return;
+  const was=(c.t||"")+(c.s?" · "+c.s:"");
+  const bare=n=>n.replace(" (שכבתי)","");
+  if(side==="jun"&&String(c.s||"").split(" + ").map(bare).includes(e.from)) c.s=String(c.s).split(" + ").map(n=>bare(n)===e.from?n.replace(e.from,e.to):n).join(" + ");
+  else c.t=String(c.t||"").split(" + ").map(n=>n===e.from?e.to:n).join(" + ");
+  if(c._was===undefined) c._was=was;
+  const [d,h]=e.key.split(",").map(Number), keep=[], mv=[];
+  (DATA.teachers[e.from]||[]).forEach(ev=>(((ev[0]==="יסודי"||ev[0]==="חטיבה")&&ev[1]===d&&ev[2]===h&&String(ev[3]).split(" · ")[0]===e.cls)?mv:keep).push(ev));
+  if(DATA.teachers[e.from]) DATA.teachers[e.from]=keep;
+  if(!mv.length) mv.push([side==="elem"?"יסודי":"חטיבה",d,h,e.cls]);
+  if(e.to&&e.to!=="חסר מורה"){ const L=DATA.teachers[e.to]=DATA.teachers[e.to]||[]; mv.forEach(x=>L.push(x)); L.sort((a,b)=>a[1]-b[1]||a[2]-b[2]); }
+  (DATA.util||[]).forEach(u=>{ if(u.t===e.from) u.tot-=mv.length; if(u.t===e.to) u.tot+=mv.length; });
+}
+function closeModals(){ document.querySelectorAll("body > div").forEach(d=>{if(d.style.position==="fixed")d.remove();}); }
+function editsBtn(){
+  let b=document.getElementById("editsbtn"); const n=isAdminU()?EDITS().length:0;
+  if(!n){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement("button"); b.id="editsbtn"; b.onclick=editsModal; const h=document.querySelector("header h1"); if(h) h.appendChild(b); }
+  b.textContent="✏️ שינויים על המקום ("+new Set(EDITS().map(e=>e.g)).size+")";
+}
+function editsText(){
+  const nm=t=>(DATA.full_names&&DATA.full_names[t])||t;
+  const vp=document.getElementById("verpick"), vn=DATA.prop?document.title:((vp&&vp.value&&vp.options[vp.selectedIndex])?vp.options[vp.selectedIndex].text:"המפורסמת");
+  const lines=EDITS().map(e=>{const [d,h]=e.key.split(",").map(Number); return "- "+e.cls+" · "+DAYS[d]+" ש"+h+": "+nm(e.from)+" ← "+nm(e.to);});
+  return "שינויים על המקום בלוח ("+vn+"):\n"+lines.join("\n")+"\n\n"+JSON.stringify({ver:editVer(),set:EDITS().map(e=>{const [d,h]=e.key.split(",").map(Number);return {class:e.cls,day:d,hour:h,from:e.from,teacher:e.to};})});
+}
+function editsModal(){
+  const L=EDITS(), nm=t=>(DATA.full_names&&DATA.full_names[t])||t, groups=[];
+  L.forEach(e=>{ let gr=groups.find(x=>x.g===e.g); if(!gr) groups.push(gr={g:e.g,rows:[]}); gr.rows.push(e); });
+  const rows=groups.map(gr=>'<div style="display:flex;gap:.5rem;align-items:center;font-size:.88rem;margin:.25rem 0;padding:.3rem .4rem;background:#F3EEFA;border-radius:.4rem"><span style="flex:1">'+
+    gr.rows.map(e=>{const [d,h]=e.key.split(",").map(Number); return '<b>'+esc(e.cls)+'</b> · '+DAYS[d]+' ש'+h+': '+esc(nm(e.from))+' ← <b>'+esc(nm(e.to))+'</b>';}).join('<br>')+
+    '</span><button class="pinb" data-editdel="'+esc(gr.g)+'">↩ ביטול</button></div>').join("");
+  infoModal('<h3 style="margin:.2rem 0 .4rem">✏️ שינויים על המקום</h3>'+
+    '<div style="font-size:.85rem;color:var(--muted);margin-bottom:.5rem">השינויים מופיעים בלוח מיד, <b>רק בדפדפן הזה ורק לך</b>. המורים לא רואים אותם, והם לא נכנסים לטיוטה לבד. כדי להכניס אותם לטיוטה באמת: ללחוץ "העתקה" ולהדביק ל-Claude בצ\'אט.</div>'+
+    (rows||'<div style="color:var(--muted)">אין שינויים.</div>')+
+    '<div style="margin-top:.7rem"><button class="edb" id="editscopy">📋 העתקה (לשליחה ל-Claude)</button> <button class="pinb" id="editsclear">🗑 לבטל הכל</button></div>');
+  const c=document.getElementById("editscopy"); if(c) c.onclick=()=>{ const t=editsText(); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{c.textContent="הועתק ✔";}).catch(()=>{prompt("להעתיק:",t);}); };
+  const x=document.getElementById("editsclear"); if(x) x.onclick=()=>{ if(!confirm("לבטל את כל השינויים על המקום בגרסה הזו?")) return; saveEdits([]); closeModals(); render(); };
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("[data-edit],[data-editundo],[data-editdel]"); if(!b) return;
+  let L=EDITS();
+  if(b.dataset.edit!==undefined){
+    const g=Date.now().toString(36);
+    JSON.parse(decodeURIComponent(b.dataset.edit)).forEach(r=>L.push(Object.assign({g:g},r)));
+  }else if(b.dataset.editundo!==undefined){
+    const u=JSON.parse(decodeURIComponent(b.dataset.editundo)), gs=new Set(L.filter(r=>r.cls===u.cls&&r.key===u.key).map(r=>r.g));
+    L=L.filter(r=>!gs.has(r.g));
+  }else{ L=L.filter(r=>r.g!==b.dataset.editdel); }
+  saveEdits(L); closeModals(); render();
+  if(b.dataset.editdel!==undefined&&L.length) editsModal();
 });
 function infoModal(html){            // חלון מידע פשוט (לא ייצוא - אין textarea)
   const ov=document.createElement("div");
@@ -1490,7 +1586,7 @@ function usersView(M){
 }
 function render(){
   if(Object.keys(ACCESS).length&&!USER){showLogin();return;}
-  pinsBtn();
+  applyEdits(); pinsBtn(); editsBtn();
   const av=allowedViews();
   if(!av.length){ tabBtns(); $q("#main").innerHTML='<section class="card"><h2>אין הרשאת צפייה</h2><div class="sub">פנו למנהל/ת.</div></section>'; return; }
   if(!av.includes(view)) view=av[0];
