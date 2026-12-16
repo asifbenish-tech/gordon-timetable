@@ -58,3 +58,23 @@ for _f in filter(None, _os.environ.get("XFORCE", "").split(";")):
     _c, _dh, _t = _f.split("|"); _d, _h = map(int, _dh.split(","))
     if (_c, (_d, _h), _t) in x: m.Add(x[(_c, (_d, _h), _t)] == 1)
     else: print("XFORCE: אין משתנה", _f)
+# אבחון: XCORE=1 - כל תאי v1 כהנחות; מדפיס את קבוצת התאים הסותרת ויוצא
+if _os.environ.get("XCORE"):
+    from ortools.sat.python import cp_model as _cp
+    _lits = {}
+    for _c in _V1:
+        for _kk, _t in _V1[_c].items():
+            if not _t: continue
+            _d, _h = map(int, _kk.split(","))
+            _key = (_c, (_d, _h), _t)
+            if _key in x:
+                _b = m.NewBoolVar(f"as_{len(_lits)}"); m.Add(x[_key] == 1).OnlyEnforceIf(_b); _lits[_b.Index()] = _key
+            elif _d < 5: print("XCORE: אין משתנה (המורה לא מותר/ת שם):", _key)
+    _act = set(_lits)
+    for _it in range(15):
+        m.ClearAssumptions(); m.AddAssumptions([m.GetBoolVarFromProtoIndex(i) for i in sorted(_act)])
+        _sv = _cp.CpSolver(); _sv.parameters.max_time_in_seconds = 240; _sv.parameters.num_workers = 8
+        _r = _sv.Solve(m); print("XCORE status", _it, _sv.StatusName(_r))
+        if _r != _cp.INFEASIBLE: break
+        for _i in _sv.SufficientAssumptionsForInfeasibility(): print("XCORE סותר:", _it, _lits.get(_i), file=open("/tmp/claude-0/s/891988468942/scratchpad/core.txt","a")); _act.discard(_i)
+    import sys as _sy; _sy.exit(0)
