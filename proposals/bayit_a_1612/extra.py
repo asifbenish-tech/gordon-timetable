@@ -79,3 +79,16 @@ if _os.environ.get("XCORE"):
         if _r != _cp.INFEASIBLE: break
         for _i in _sv.SufficientAssumptionsForInfeasibility(): print("XCORE סותר:", _it, _lits.get(_i), file=open("/tmp/claude-0/s/891988468942/scratchpad/core.txt","a")); _act.discard(_i)
     import sys as _sy; _sy.exit(0)
+# 7. (16.12, בקשת המנהל) מחוץ לבית א: כל החוסרים מרוכזים ביומיים, ולא יותר מחוסר אחד באותה שעה -
+#    כדי שמורה אחד/ת יוכל/תוכל להיכנס לכל החוסרים. הפותר בוחר את היומיים. XHOLEDAYS=<מספר> משנה (ברירת מחדל 2)
+if "7" not in _SK:
+    _HD = int(_os.environ.get("XHOLEDAYS", "2"))
+    _dsel = {d: m.NewBoolVar(f"holeday{d}") for d in range(5)}
+    m.Add(sum(_dsel.values()) <= _HD)
+    _byslot = {}
+    for (_c, _s), _e in empty.items():
+        if _c in _HOUSE_A: continue
+        m.Add(_e <= _dsel[_s[0]])
+        _byslot.setdefault(_s, []).append(_e)
+    for _s, _es in _byslot.items(): m.Add(sum(_es) <= 1)
+    print(f"חוסרים: מרוכזים בעד {_HD} ימים, לכל היותר אחד בכל שעה")
