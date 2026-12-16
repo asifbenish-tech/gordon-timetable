@@ -85,10 +85,30 @@ if "7" not in _SK:
     _HD = int(_os.environ.get("XHOLEDAYS", "2"))
     _dsel = {d: m.NewBoolVar(f"holeday{d}") for d in range(5)}
     m.Add(sum(_dsel.values()) <= _HD)
+    for _d in filter(None, _os.environ.get("XHDAYS", "").split(",")): pass
+    if _os.environ.get("XHDAYS"):
+        _ok = {int(v) for v in _os.environ["XHDAYS"].split(",")}
+        for _d in range(5):
+            if _d not in _ok: m.Add(_dsel[_d] == 0)
     _byslot = {}
     for (_c, _s), _e in empty.items():
         if _c in _HOUSE_A: continue
         m.Add(_e <= _dsel[_s[0]])
         _byslot.setdefault(_s, []).append(_e)
-    for _s, _es in _byslot.items(): m.Add(sum(_es) <= 1)
+    for _s, _es in _byslot.items(): m.Add(sum(_es) <= int(_os.environ.get("XPERSLOT", "1")))
     print(f"חוסרים: מרוכזים בעד {_HD} ימים, לכל היותר אחד בכל שעה")
+# אבחון: XDAYCORE=1 - אילו ימים חייבים חוסר (הנחה "אין חוסר ביום d" לכל יום, מדפיס גרעין סותר)
+if _os.environ.get("XDAYCORE") and "7" not in _SK:
+    from ortools.sat.python import cp_model as _cp
+    _out = open("/tmp/claude-0/s/891988468942/scratchpad/daycore.txt", "w")
+    _nd = {d: m.NewBoolVar(f"nohole{d}") for d in range(5)}
+    for d in range(5): m.Add(_dsel[d] == 0).OnlyEnforceIf(_nd[d])
+    _act = set(range(5))
+    for _it in range(5):
+        m.ClearAssumptions(); m.AddAssumptions([_nd[d] for d in sorted(_act)])
+        _sv = _cp.CpSolver(); _sv.parameters.max_time_in_seconds = 300; _sv.parameters.num_workers = 8
+        _r = _sv.Solve(m); print("round", _it, _sv.StatusName(_r), file=_out, flush=True)
+        if _r != _cp.INFEASIBLE: break
+        _core = [d for d in range(5) if _nd[d].Index() in set(_sv.SufficientAssumptionsForInfeasibility())]
+        print("core days", _core, file=_out, flush=True); _act -= set(_core)
+    import sys as _sy; _sy.exit(0)
