@@ -7,12 +7,16 @@
    אחרת בדיקת 'in' נכשלת בשקט). מנגנון להצעות בלבד - לא לפרסום."""
 import io, json, os
 
+import re as _re
+_SLOT = lambda a: bool(_re.fullmatch(r"\d+,\d+", a))
+
 def _conv(v):
     if isinstance(v, dict):
         out = {}
         for k, x in v.items():
             if isinstance(k, str) and "|" in k:
-                k = tuple(int(a) if a.lstrip("-").isdigit() else a for a in k.split("|"))   # "2|1" -> (2,1)
+                k = tuple(int(a) if a.lstrip("-").isdigit() else (tuple(int(b) for b in a.split(",")) if _SLOT(a) else a)
+                          for a in k.split("|"))   # "2|1" -> (2,1); "ג לייה|2,5" -> ("ג לייה",(2,5)) - למשל FIXED_LESSONS
             elif isinstance(k, str) and k.lstrip("-").isdigit(): k = int(k)
             out[k] = _conv(x)
         return out

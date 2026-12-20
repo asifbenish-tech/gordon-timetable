@@ -119,3 +119,4 @@ for (_c, _s), (_t, _lbl) in FIXED_LESSONS.items():
     QUOTA[_t][_c] = QUOTA[_t].get(_c, 0) + 1
 
 import overrides as _ov; _ov.apply(globals(), "data")   # הצעות: OVERRIDES (ראו overrides.py)
+LESSON_LABEL = {k: v[1] for k, v in FIXED_LESSONS.items()}   # שוב אחרי העקיפות (הצעה שמזיזה שיעור קבוע)
