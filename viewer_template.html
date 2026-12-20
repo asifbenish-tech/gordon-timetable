@@ -808,6 +808,7 @@ function slotPanel(cls,key){
   ["elem","jun"].forEach(sd=>Object.keys(DATA[sd]).forEach(c2=>{ if(c2===cls) return;
     const t2=slotTeacher(DATA[sd][c2].cells[key]); if(!t2||t2===HOLE||/^תל"ן/.test(t2)) return;
     t2.replace(" (שכבתי)","").split(" + ").forEach(x=>{ busy[x]=c2; }); }));
+  const teachDay=t=>(DATA.teachers[t]||[]).some(e=>e[1]===d&&e[0]!=="סדירות");   // יש לו/ה שיעור כלשהו ביום הזה
   const ekind=cell.k||"";
   const editable=side==="elem"?(ekind!=="off"&&ekind!=="mag"&&DATA.elem[cls].cells[key]!==undefined)
                               :(who&&who!==HOLE&&!/^תל"ן/.test(who)&&!who.includes(" + "));
@@ -823,13 +824,15 @@ function slotPanel(cls,key){
             '<input id="edanyq" type="search" placeholder="להקליד שם..." autocomplete="off" style="font:inherit;padding:.35rem .5rem;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:.4rem">'+
             '<div id="edanylist" style="max-height:9.5rem;overflow:auto;margin-top:.25rem;border-bottom:1px solid var(--line);padding-bottom:.3rem">'+
             all.map(t=>'<button class="edb edany" data-t="'+esc(t)+'" data-q="'+esc((nm(t)+" "+t).toLowerCase())+'">'+esc(nm(t))+
-              (busy[t]?' <span style="color:var(--muted);font-size:.8rem">· מלמד/ת עכשיו ב'+esc(busy[t])+'</span>':' <span style="color:#2e7d32;font-size:.8rem">· לא מלמד/ת בשעה הזו</span>')+'</button>').join("")+
+              (busy[t]?' <span style="color:var(--muted);font-size:.8rem">· מלמד/ת עכשיו ב'+esc(busy[t])+'</span>':
+               teachDay(t)?' <span style="color:#2e7d32;font-size:.8rem">· פנוי/ה בשעה הזו (מלמד/ת ביום הזה)</span>':
+               ' <span style="color:#E65100;font-size:.8rem">· ⚠ לא מלמד/ת בכלל ביום הזה – כנראה יום חופש</span>')+'</button>').join("")+
             '</div>';
       }
-      // 2. פנויים לפי המכסה
+      // 2. פנויים לפי המכסה (⚠ = לא מלמד/ת בכלל ביום הזה - כנראה יום חופש)
       const cand=[...new Set(sf.free.map(z=>z.t).concat(sf.full))].filter(t=>t!==who);
       if(cand.length) eb+='<div style="font-size:.8rem;color:var(--muted);margin:.35rem 0 .1rem">'+(isHole?'פנויים (יש מקום במכסה):':'או לשים מורה פנוי/ה במקום '+nm(curW)+':')+'</div>'+
-        cand.map(t=>'<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:curW,to:t}])+'">↪ '+nm(t)+'</button>').join("");
+        cand.map(t=>'<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:curW,to:t}])+'"'+(teachDay(t)?'':' title="לא מלמד/ת בכלל ביום הזה – כנראה יום חופש"')+'>↪ '+nm(t)+(teachDay(t)?'':' <span style="color:#E65100;font-size:.8rem">⚠ לא מלמד/ת ביום הזה</span>')+'</button>').join("");
       // 3. החלפה עם כיתה אחרת באותה שעה (לא בתא חסר - שם החיפוש מעביר מורה עם אזהרה)
       if(!isHole&&!/^תל"ן/.test(curW)){
         let sw='';
