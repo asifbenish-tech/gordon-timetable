@@ -91,6 +91,17 @@ td.name{text-align:right;font-weight:500}
 .sol h3{font:700 .98rem Heebo;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 .sol p{color:var(--muted);font-size:.85rem;margin-top:.3rem;max-width:68ch}
 .gapgrid{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}
+table.holes{border-collapse:collapse;width:100%;min-width:34rem;table-layout:fixed}
+table.holes th,table.holes td{border:1px solid var(--line);padding:.3rem;vertical-align:top;text-align:center}
+table.holes th{background:var(--chip);font-weight:700}
+table.holes tr th:first-child{width:3rem}
+table.holes .hcnt{font-weight:400;font-size:.75rem;color:var(--muted)}
+table.holes td.hhas{background:#FDECEA}
+table.holes td.hoff{background:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,.04) 6px 12px)}
+.holechip{display:block;width:100%;margin:.12rem 0;padding:.25rem .3rem;border:1px solid #E57373;background:#fff;border-radius:.4rem;font:700 .85rem Heebo;color:#B71C1C;cursor:pointer}
+.holechip small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
+.holechip.jun{border-color:#9575CD;color:#4527A0}
+@media (prefers-color-scheme: dark){ table.holes td.hhas{background:rgba(229,115,115,.15)} .holechip{background:transparent} }
 .gaprow{display:grid;grid-template-columns:minmax(9rem,auto) 1fr auto;gap:.7rem;align-items:center;
   border:1px solid var(--line);border-left:4px solid var(--hole-b);border-radius:.55rem;
   padding:.55rem .8rem;background:var(--bg)}
@@ -210,6 +221,7 @@ td.pend{outline:2px dashed #7A4DB8;outline-offset:-2px}
     <button data-v="jun" aria-pressed="false">חטיבה ז׳–ט׳</button>
     <button data-v="teach" aria-pressed="false">מערכות מורים</button>
     <button data-v="gaps" aria-pressed="false">חוסרים</button>
+    <button data-v="holes" aria-pressed="false" title="כל השעות בלי מורה, בכל הכיתות, במערכת שבועית אחת (הנהלה)">🗓 חוסרים בשבוע</button>
     <button data-v="staff" aria-pressed="false">צוות – ניצול ואילוצים</button>
     <button data-v="commit" aria-pressed="false">לוח סדירויות</button>
     <button data-v="rules" aria-pressed="false">אילוצים</button>
@@ -553,7 +565,7 @@ function teachersOfClasses(list){
   return Object.keys(DATA.teachers).filter(t=>!list||DATA.teachers[t].some(ev=>{const c=String(ev[3]||"").split(" · ")[0];return list.some(x=>c.includes(x));}));
 }
 function allowedViews(){
-  if(!USER||USER.r==="admin") return ["elem","jun","teach","gaps","staff","commit","rules","cons"].concat(isOwner()?["users"]:[]);
+  if(!USER||USER.r==="admin") return ["elem","jun","teach","gaps","holes","staff","commit","rules","cons"].concat(isOwner()?["users"]:[]);
   if(USER.r==="classes") return USER.tv?["elem","jun","teach"]:["elem","jun"];   // tv = גם מערכות מורים
   if(USER.r==="custom"){   // הרשאה מותאמת מעמוד המשתמשים: כיתות נבחרות, מורים, סדירויות
     const v=[]; if(customCls("elem").length) v.push("elem"); if(customCls("jun").length) v.push("jun");
@@ -615,7 +627,7 @@ function showLogin(msg){
 function logout(){setUser(null);showLogin();render();}
 function chipRow(){
   const box=$q("#chips"); box.innerHTML="";
-  if(view==="staff"||view==="gaps"||view==="rules"||view==="commit"||view==="users"){ return; }
+  if(view==="staff"||view==="gaps"||view==="holes"||view==="rules"||view==="commit"||view==="users"){ return; }
   if(view==="teach"){
     const sel=document.createElement("select");
     const fill=(q)=>{   // חיפוש מורה: מסנן את הרשימה לפי שם (פרטי או מלא)
@@ -1372,6 +1384,34 @@ function staffView(){
     '<th>יסודי</th><th>חטיבה</th><th>תל״ן</th><th>מגמות</th>'+
     '<th>סה״כ</th><th>מכסה</th><th>נותר</th></tr>'+rows+'</table></div></section>';
 }
+// ---- חוסרים בשבוע (הנהלה): מערכת שבועית אחת של כל השעות בלי מורה, מחושבת מהלוח כפי שהוא עכשיו
+//      (כולל שינויים על המקום וטיוטה שנבחרה). לחיצה על כיתה פותחת את חלון התא.
+function holesView(){
+  const H=[], hmax={};
+  ["elem","jun"].forEach(sd=>Object.keys(DATA[sd]).forEach(c=>{
+    const cells=DATA[sd][c].cells||{};
+    Object.keys(cells).forEach(k=>{ const [d,h]=k.split(",").map(Number); hmax[d]=Math.max(hmax[d]||0,h);
+      const x=cells[k]; if(x&&(x.k==="hole"||x.t==="חסר מורה")) H.push({c:c,sd:sd,d:d,h:h,k:k,subj:sd==="jun"?(x.t||""):""}); });
+  }));
+  const days=[...new Set(Object.keys(hmax).map(Number))].sort((a,b)=>a-b).filter(d=>d<5||H.some(z=>z.d===d));
+  const maxh=Math.max(...days.map(d=>hmax[d]||0),1);
+  const at=(d,h)=>H.filter(z=>z.d===d&&z.h===h).sort((a,b)=>(a.sd===b.sd?0:a.sd==="elem"?-1:1)||a.c.localeCompare(b.c,"he"));
+  const chip=z=>'<button class="holechip'+(z.sd==="jun"?' jun':'')+'" data-c="'+esc(z.c)+'" data-k="'+z.k+'" title="לפתוח את התא">'+esc(z.c)+(z.subj?'<small>'+esc(z.subj)+'</small>':'')+'</button>';
+  let tb='<tr><th>שעה</th>'+days.map(d=>'<th>'+DAYS[d]+'<div class="hcnt">'+(H.filter(z=>z.d===d).length||"—")+'</div></th>').join("")+'</tr>';
+  for(let h=1;h<=maxh;h++){
+    tb+='<tr><th>'+h+'</th>'+days.map(d=>{ const L=at(d,h); const off=h>(hmax[d]||0);
+      return '<td class="'+(off?'hoff':(L.length?'hhas':''))+'">'+L.map(chip).join("")+'</td>'; }).join("")+'</tr>';
+  }
+  const byc={}; H.forEach(z=>{byc[z.c]=(byc[z.c]||0)+1;});
+  const cl=Object.keys(byc).sort((a,b)=>byc[b]-byc[a]||a.localeCompare(b,"he")).map(c=>c+' '+byc[c]).join(" · ");
+  const ne=H.filter(z=>z.sd==="elem").length, nj=H.length-ne;
+  const multi=days.reduce((n,d)=>{for(let h=1;h<=maxh;h++) if(at(d,h).length>1) n++; return n;},0);
+  return '<section class="card"><h2>'+(H.length?H.length+' שעות בלי מורה':'אין שעות בלי מורה')+'</h2>'+
+    '<div class="sub">'+(H.length?('יסודי '+ne+(nj?' · חטיבה '+nj:'')+' · לפי כיתה: '+cl+
+      (multi?' · <b>'+multi+' שעות עם יותר מכיתה חסרה אחת</b>':' · אין שתי כיתות חסרות באותה שעה')):'')+
+    '<br>מחושב מהמערכת שמוצגת עכשיו (כולל שינויים על המקום). לחיצה על כיתה פותחת את התא לשינוי.</div>'+
+    '<div style="overflow-x:auto"><table class="holes">'+tb+'</table></div></section>';
+}
 function gapsView(){
   const g=DATA.gaps;
   const byday={};
@@ -1652,6 +1692,13 @@ function render(){
   if(view==="rules"){ M.innerHTML=rulesView(); return; }
   if(view==="cons"){ M.innerHTML=consView(); return; }
   if(view==="users"){ usersView(M); return; }
+  if(view==="holes"){
+    M.innerHTML=holesView();
+    M.querySelectorAll(".holechip").forEach(b=>{ b.onclick=()=>{
+      if(USER&&(USER.p||USER.r==="admin")&&typeof slotPanel==="function") slotPanel(b.dataset.c,b.dataset.k);
+      else { const [d,h]=b.dataset.k.split(",").map(Number); jumpTo(b.dataset.c,DATA.jun[b.dataset.c]?"jun":"elem",DAYS[d],h); } }; });
+    return;
+  }
   if(view==="gaps"){
     M.innerHTML=gapsView();
     M.querySelectorAll(".jump").forEach(b=>{
