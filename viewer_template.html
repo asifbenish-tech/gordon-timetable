@@ -809,6 +809,8 @@ function slotPanel(cls,key){
     const t2=slotTeacher(DATA[sd][c2].cells[key]); if(!t2||t2===HOLE||/^תל"ן/.test(t2)) return;
     t2.replace(" (שכבתי)","").split(" + ").forEach(x=>{ busy[x]=c2; }); }));
   const teachDay=t=>(DATA.teachers[t]||[]).some(e=>e[1]===d&&e[0]!=="סדירות");   // יש לו/ה שיעור כלשהו ביום הזה
+  // לא בכיתה אבל תפוס/ה בשעה הזו: מפגשה, הדרכה, ישיבה, מגמה... (מתוך מערכת המורה)
+  const evAt=t=>(DATA.teachers[t]||[]).filter(e=>e[1]===d&&e[2]===h&&e[0]!=="יסודי"&&e[0]!=="חטיבה").map(e=>String(e[3]||e[0]));
   const ekind=cell.k||"";
   const editable=side==="elem"?(ekind!=="off"&&ekind!=="mag"&&DATA.elem[cls].cells[key]!==undefined)
                               :(who&&who!==HOLE&&!/^תל"ן/.test(who)&&!who.includes(" + "));
@@ -825,6 +827,7 @@ function slotPanel(cls,key){
             '<div id="edanylist" style="max-height:9.5rem;overflow:auto;margin-top:.25rem;border-bottom:1px solid var(--line);padding-bottom:.3rem">'+
             all.map(t=>'<button class="edb edany" data-t="'+esc(t)+'" data-q="'+esc((nm(t)+" "+t).toLowerCase())+'">'+esc(nm(t))+
               (busy[t]?' <span style="color:var(--muted);font-size:.8rem">· מלמד/ת עכשיו ב'+esc(busy[t])+'</span>':
+               evAt(t).length?' <span style="color:#6A1B9A;font-size:.8rem">· ⏳ בשעה הזו: '+esc([...new Set(evAt(t))].join(" + "))+'</span>':
                teachDay(t)?' <span style="color:#2e7d32;font-size:.8rem">· פנוי/ה בשעה הזו (מלמד/ת ביום הזה)</span>':
                ' <span style="color:#E65100;font-size:.8rem">· ⚠ לא מלמד/ת בכלל ביום הזה – כנראה יום חופש</span>')+'</button>').join("")+
             '</div>';
@@ -868,6 +871,7 @@ function slotPanel(cls,key){
     document.querySelectorAll("#edanylist .edany").forEach(el=>{ el.style.display=(!q||el.dataset.q.includes(q))?"":"none"; }); };
   document.querySelectorAll("#edanylist .edany").forEach(el=>el.onclick=()=>{ const t=el.dataset.t;
     let rows=[{cls:cls,key:key,from:curW,to:t}];
+    if(!busy[t]&&evAt(t).length&&!confirm(nm(t)+" בשעה הזו: "+[...new Set(evAt(t))].join(" + ")+".\nלשבץ בכל זאת?")) return;
     if(busy[t]){ if(!confirm(nm(t)+" מלמד/ת באותה שעה ב"+busy[t]+".\nלהעביר לכאן? ב"+busy[t]+" יישאר \"חסר מורה\".")) return;
       rows=[{cls:busy[t],key:key,from:t,to:HOLE}].concat(rows); }
     addEditRows(rows); });
