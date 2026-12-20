@@ -55,7 +55,12 @@ warns = []
 for r in CFG.get("set", []):
     c, d, h, t = r["class"], r["day"], r["hour"], r["teacher"]
     old = S[c].get(K(d, h)); S[c][K(d, h)] = t
-    if r.get("from") and old != r["from"]:   # השינוי נעשה בלוח מול מורה אחר/ת - לא להחיל בשקט
+    _tk = f"{c}|{K(d, h)}"   # 20.12: תל"ן שהוחלף במורה - יוצא ממפת התל"ן; חצי כיתה - המורה בתיאור מתעדכן/ת
+    if old == 'תל"ן' and t != 'תל"ן': TLN.pop(_tk, None)
+    elif _tk in TLN and old and ("שיעור " + old) in TLN[_tk]:
+        if t == HOLE: TLN.pop(_tk, None)
+        else: TLN[_tk] = TLN[_tk].replace("שיעור " + old, "שיעור " + t)
+    if r.get("from") and (old or HOLE) != r["from"] and not (r["from"].startswith('תל"ן') and old == 'תל"ן'):   # השינוי נעשה בלוח מול מורה אחר/ת - לא להחיל בשקט
         warns.append(f"⚠ {c} | {DAY_NAMES[d]} ש{h}: בבקשה כתוב '{r['from']}', בפועל '{old}'")
     if "label" in r: labels[f"{c}|{K(d, h)}"] = r["label"]                    # שם השיעור בתא (למשל משחקי חשיבה)
     elif (c, (d, h)) in LESSON_LABEL and FIXED_LESSONS[(c, (d, h))][0] != t: labels[f"{c}|{K(d, h)}"] = ""   # המורה הקבוע יצא
