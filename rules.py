@@ -229,7 +229,8 @@ RULES = [
      "desc": "שעה 8 רק בח גלית ביום שני, ורק כשאין ברירה."},
     {"id": "science_tet_real", "name": "מדעים בט אסיף", "active": True, "fn": r_science_tet_real,
      "desc": "המדעים בט אסיף נלמדים עם הילה, לא בשעות החוסר של שישי."},
-    {"id": "ines_mirit", "name": "אינס בד מירי", "active": True, "fn": r_ines_mirit,
+    {"id": "ines_mirit", "name": "אינס בד מירי", "active": False,   # כבוי מ-20.12 (שינויים במערכת חנוכה: אינס בה תניה, 6 בד מירי)
+     "fn": r_ines_mirit,
      "desc": "אינס 8 שעות בד מירי, ולא בה תניה."},
     {"id": "sima_four", "name": "סימה 4 בכל כיתה", "active": True, "fn": r_sima_four,
      "desc": "סימה בדיוק 4 שעות בכל אחת מכיתות ד-ו."},
