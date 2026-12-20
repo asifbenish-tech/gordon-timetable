@@ -788,15 +788,46 @@ function slotPanel(cls,key){
       slots.length?slots.map(chip).join(""):'<span style="color:var(--muted);font-size:.85rem">אין שעה פנויה בשבוע.</span>');
   }
   // ---- שינוי על המקום: נראה מיד בלוח (רק בדפדפן הזה), בלי להריץ את הפותר ----
+  // 20.12: חופש מלא למנהל - גם תא חסר, גם תל"ן/שני מורים, וגם כל מורה מהרשימה (עם אזהרה אם מלמד/ת במקום אחר)
+  const HOLE="חסר מורה";
+  const isHole=side==="elem"&&(!who||who===HOLE);
+  const curW=isHole?HOLE:who;
+  const busy={};
+  ["elem","jun"].forEach(sd=>Object.keys(DATA[sd]).forEach(c2=>{ if(c2===cls) return;
+    const t2=slotTeacher(DATA[sd][c2].cells[key]); if(!t2||t2===HOLE||/^תל"ן/.test(t2)) return;
+    t2.replace(" (שכבתי)","").split(" + ").forEach(x=>{ busy[x]=c2; }); }));
+  const ekind=cell.k||"";
+  const editable=side==="elem"?(ekind!=="off"&&ekind!=="mag"&&DATA.elem[cls].cells[key]!==undefined)
+                              :(who&&who!==HOLE&&!/^תל"ן/.test(who)&&!who.includes(" + "));
   {
     const enc=o=>encodeURIComponent(JSON.stringify(o));
     let eb='';
-    if(who&&who!=="חסר מורה"&&!/^תל"ן/.test(who)&&!who.includes(" + ")){
-      others.forEach(o=>{const i=o.indexOf(": "); const c2=o.slice(0,i), t2=o.slice(i+2); if(t2.includes(" + ")) return;
-        eb+='<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:who,to:t2},{cls:c2,key:key,from:t2,to:who}])+'">⇄ '+nm(who)+' ↔ '+nm(t2)+' ('+c2+')</button>';});
+    if(editable){
+      const isT=x=>(DATA.util||[]).some(u=>u.t===x)||!!(DATA.teachers||{})[x];
+      // 1. חיפוש מורה - כל המורים, למעלה
+      if(side==="elem"){
+        const all=[...new Set((DATA.util||[]).map(u=>u.t).concat(Object.keys(DATA.teachers||{})))].filter(t=>t&&t!==who&&t!==HOLE&&!/^תל"ן/.test(t)&&!t.includes(" + ")).sort((x,y)=>nm(x).localeCompare(nm(y),"he"));
+        eb+='<div style="font-size:.8rem;color:var(--muted);margin:.1rem 0 .15rem">🔍 חיפוש מורה (כל המורים):</div>'+
+            '<input id="edanyq" type="search" placeholder="להקליד שם..." autocomplete="off" style="font:inherit;padding:.35rem .5rem;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:.4rem">'+
+            '<div id="edanylist" style="max-height:9.5rem;overflow:auto;margin-top:.25rem;border-bottom:1px solid var(--line);padding-bottom:.3rem">'+
+            all.map(t=>'<button class="edb edany" data-t="'+esc(t)+'" data-q="'+esc((nm(t)+" "+t).toLowerCase())+'">'+esc(nm(t))+
+              (busy[t]?' <span style="color:var(--muted);font-size:.8rem">· מלמד/ת עכשיו ב'+esc(busy[t])+'</span>':' <span style="color:#2e7d32;font-size:.8rem">· לא מלמד/ת בשעה הזו</span>')+'</button>').join("")+
+            '</div>';
+      }
+      // 2. פנויים לפי המכסה
       const cand=[...new Set(sf.free.map(z=>z.t).concat(sf.full))].filter(t=>t!==who);
-      if(cand.length) eb+='<div style="font-size:.8rem;color:var(--muted);margin:.35rem 0 .1rem">או לשים מורה פנוי/ה במקום '+nm(who)+':</div>'+
-        cand.map(t=>'<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:who,to:t}])+'">↪ '+nm(t)+'</button>').join("");
+      if(cand.length) eb+='<div style="font-size:.8rem;color:var(--muted);margin:.35rem 0 .1rem">'+(isHole?'פנויים (יש מקום במכסה):':'או לשים מורה פנוי/ה במקום '+nm(curW)+':')+'</div>'+
+        cand.map(t=>'<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:curW,to:t}])+'">↪ '+nm(t)+'</button>').join("");
+      // 3. החלפה עם כיתה אחרת באותה שעה (לא בתא חסר - שם החיפוש מעביר מורה עם אזהרה)
+      if(!isHole&&!/^תל"ן/.test(curW)){
+        let sw='';
+        others.forEach(o=>{const i=o.indexOf(": "); const c2=o.slice(0,i), t2=o.slice(i+2);
+          if(side==="jun"&&t2.includes(" + ")) return;
+          if(!t2.replace(/ \(שכבתי\)/g,"").split(" + ").every(isT)) return;   // "מגמות" וכד' - לא מורה
+          sw+='<button class="edb" data-edit="'+enc([{cls:cls,key:key,from:curW,to:t2},{cls:c2,key:key,from:t2,to:curW}])+'">⇄ '+nm(curW)+' ↔ '+nm(t2)+' ('+c2+')</button>';});
+        if(sw) eb+='<div style="font-size:.8rem;color:var(--muted);margin:.35rem 0 .1rem">החלפה עם כיתה אחרת באותה שעה:</div>'+sw;
+      }
+      if(side==="elem"&&!isHole) eb+='<div style="margin-top:.3rem"><button class="edb" data-edit="'+enc([{cls:cls,key:key,from:curW,to:HOLE}])+'">✖ להשאיר את השעה בלי מורה</button></div>';
     }
     if(cell._was!==undefined) eb+='<div style="margin-top:.35rem"><button class="pinb" data-editundo="'+enc({cls:cls,key:key})+'">↩ לבטל את השינוי בתא הזה</button></div>';
     const at=html.indexOf('</div>',html.indexOf('כרגע: '))+6;
@@ -817,6 +848,14 @@ function slotPanel(cls,key){
   html+='<div style="color:var(--muted);font-size:.8rem;border-top:1px solid var(--line);padding-top:.5rem;margin-top:.3rem">'+
         'שינוי על המקום נראה מיד בלוח, רק בדפדפן הזה ורק לך. כדי שייכנס לטיוטה באמת: ✏️ בכותרת ← העתקה ← לשלוח ל-Claude. בקשות לפותר (🔒) הן להרצה מחדש של כל המערכת.</div>';
   infoModal(html);
+  const aq=document.getElementById("edanyq");
+  if(aq) aq.oninput=()=>{ const q=aq.value.trim().toLowerCase();
+    document.querySelectorAll("#edanylist .edany").forEach(el=>{ el.style.display=(!q||el.dataset.q.includes(q))?"":"none"; }); };
+  document.querySelectorAll("#edanylist .edany").forEach(el=>el.onclick=()=>{ const t=el.dataset.t;
+    let rows=[{cls:cls,key:key,from:curW,to:t}];
+    if(busy[t]){ if(!confirm(nm(t)+" מלמד/ת באותה שעה ב"+busy[t]+".\nלהעביר לכאן? ב"+busy[t]+" יישאר \"חסר מורה\".")) return;
+      rows=[{cls:busy[t],key:key,from:t,to:HOLE}].concat(rows); }
+    addEditRows(rows); });
   const sb=document.getElementById("subjfrompanel");
   if(sb) sb.onclick=()=>{ const ov=sb.closest("div[style*='position:fixed']"); if(ov) ov.remove(); subjModal(cls,key); };
 }
@@ -868,20 +907,35 @@ function applyEdits(){
   list.forEach(applyOne);
 }
 function applyOne(e){
+  const HOLE="חסר מורה";
   const side=DATA.elem[e.cls]?"elem":(DATA.jun[e.cls]?"jun":null); if(!side) return;
   const c=DATA[side][e.cls].cells[e.key]; if(!c) return;
   const was=(c.t||"")+(c.s?" · "+c.s:"");
   const bare=n=>n.replace(" (שכבתי)","");
   if(side==="jun"&&String(c.s||"").split(" + ").map(bare).includes(e.from)) c.s=String(c.s).split(" + ").map(n=>bare(n)===e.from?n.replace(e.from,e.to):n).join(" + ");
+  else if(side==="elem"){
+    const curT=(!c.t||c.t===HOLE)?HOLE:String(c.t);
+    let nt;
+    if(curT===e.from) nt=e.to;                                   // התא כולו (גם תל"ן / שני מורים / חסר)
+    else { const parts=curT.split(" + ");                       // מורה אחד/ת מתוך שניים
+      nt=(e.to===HOLE?parts.filter(n=>n!==e.from):parts.map(n=>n===e.from?e.to:n)).join(" + ")||HOLE; }
+    if(nt===HOLE){ c.t=HOLE; c.k="hole"; c.s="שינוי ידני"; }
+    else { if(c.k==="hole"){ c.k=""; c.s=""; } c.t=nt; }
+  }
   else c.t=String(c.t||"").split(" + ").map(n=>n===e.from?e.to:n).join(" + ");
   if(c._was===undefined) c._was=was;
-  const [d,h]=e.key.split(",").map(Number), keep=[], mv=[];
-  (DATA.teachers[e.from]||[]).forEach(ev=>(((ev[0]==="יסודי"||ev[0]==="חטיבה")&&ev[1]===d&&ev[2]===h&&String(ev[3]).split(" · ")[0]===e.cls)?mv:keep).push(ev));
-  if(DATA.teachers[e.from]) DATA.teachers[e.from]=keep;
-  if(!mv.length) mv.push([side==="elem"?"יסודי":"חטיבה",d,h,e.cls]);
-  if(e.to&&e.to!=="חסר מורה"){ const L=DATA.teachers[e.to]=DATA.teachers[e.to]||[]; mv.forEach(x=>L.push(x)); L.sort((a,b)=>a[1]-b[1]||a[2]-b[2]); }
-  (DATA.util||[]).forEach(u=>{ if(u.t===e.from) u.tot-=mv.length; if(u.t===e.to) u.tot+=mv.length; });
+  const [d,h]=e.key.split(",").map(Number);
+  const names=v=>(v&&v!==HOLE)?String(v).split(" + ").filter(n=>!/^תל"ן/.test(n)):[];
+  let tpl=null;
+  names(e.from).forEach(f=>{ if(!DATA.teachers[f]) return; const keep=[];
+    DATA.teachers[f].forEach(ev=>{ if((ev[0]==="יסודי"||ev[0]==="חטיבה")&&ev[1]===d&&ev[2]===h&&String(ev[3]).split(" · ")[0]===e.cls){ tpl=tpl||ev; } else keep.push(ev); });
+    const n=DATA.teachers[f].length-keep.length; DATA.teachers[f]=keep;
+    (DATA.util||[]).forEach(u=>{ if(u.t===f) u.tot-=n; }); });
+  names(e.to).forEach(t=>{ const L=DATA.teachers[t]=DATA.teachers[t]||[];
+    L.push(tpl?tpl.slice():[side==="elem"?"יסודי":"חטיבה",d,h,e.cls]); L.sort((a,b)=>a[1]-b[1]||a[2]-b[2]);
+    (DATA.util||[]).forEach(u=>{ if(u.t===t) u.tot+=1; }); });
 }
+function addEditRows(rows){ const L=EDITS(), g=Date.now().toString(36); rows.forEach(r=>L.push(Object.assign({g:g},r))); saveEdits(L); closeModals(); render(); }
 function closeModals(){ document.querySelectorAll("body > div").forEach(d=>{if(d.style.position==="fixed")d.remove();}); }
 function editsBtn(){
   let b=document.getElementById("editsbtn"); const n=isAdminU()?EDITS().length:0;
