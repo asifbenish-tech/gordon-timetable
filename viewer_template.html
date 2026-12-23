@@ -923,25 +923,32 @@ function applyEdits(){
   if(!sn||sn.live!==DATA.elem) sn=EDIT_SNAPS[v]={base:JSON.stringify({elem:DATA.elem,jun:DATA.jun,teachers:DATA.teachers,util:DATA.util||[]})};
   const b=JSON.parse(sn.base);
   DATA.elem=b.elem; DATA.jun=b.jun; DATA.teachers=b.teachers; DATA.util=b.util; sn.live=DATA.elem;
-  list.forEach(applyOne);
+  // שינוי שכבר נמצא במערכת (או שהתא כבר לא מתאים לו) לא עושה כלום - לא מסמנים אותו ומוחקים אותו מהרשימה.
+  // כך אחרי פרסום שכלל את השינויים, הסימונים הישנים נעלמים לבד בכל מחשב.
+  const keep=list.filter(e=>applyOne(e)!==false);
+  if(isAdminU()&&keep.length!==list.length) saveEdits(keep);
 }
 function applyOne(e){
   const HOLE="חסר מורה";
-  const side=DATA.elem[e.cls]?"elem":(DATA.jun[e.cls]?"jun":null); if(!side) return;
-  const c=DATA[side][e.cls].cells[e.key]; if(!c) return;
+  const side=DATA.elem[e.cls]?"elem":(DATA.jun[e.cls]?"jun":null); if(!side) return false;
+  const c=DATA[side][e.cls].cells[e.key]; if(!c) return false;
+  if(e.from===e.to) return false;
   const was=(c.t||"")+(c.s?" · "+c.s:"");
   const bare=n=>n.replace(" (שכבתי)","");
   if(side==="jun"&&String(c.s||"").split(" + ").map(bare).includes(e.from)) c.s=String(c.s).split(" + ").map(n=>bare(n)===e.from?n.replace(e.from,e.to):n).join(" + ");
   else if(side==="elem"){
-    const curT=(!c.t||c.t===HOLE)?HOLE:String(c.t);
+    const curT=(!c.t||c.t===HOLE||c.k==="hole")?HOLE:String(c.t);
     let nt;
     if(curT===e.from) nt=e.to;                                   // התא כולו (גם תל"ן / שני מורים / חסר)
     else { const parts=curT.split(" + ");                       // מורה אחד/ת מתוך שניים
+      if(!parts.includes(e.from)) return false;                 // כבר בוצע / התא השתנה
       nt=(e.to===HOLE?parts.filter(n=>n!==e.from):parts.map(n=>n===e.from?e.to:n)).join(" + ")||HOLE; }
+    if(nt===curT) return false;
     if(nt===HOLE){ c.t=HOLE; c.k="hole"; c.s="שינוי ידני"; }
     else { if(c.k==="hole"){ c.k=""; c.s=""; } c.t=nt; }
   }
-  else c.t=String(c.t||"").split(" + ").map(n=>n===e.from?e.to:n).join(" + ");
+  else if(side==="jun"){ const parts=String(c.t||"").split(" + "); if(!parts.includes(e.from)) return false; c.t=parts.map(n=>n===e.from?e.to:n).join(" + "); }
+  else return false;
   if(c._was===undefined) c._was=was;
   const [d,h]=e.key.split(",").map(Number);
   const names=v=>(v&&v!==HOLE)?String(v).split(" + ").filter(n=>!/^תל"ן/.test(n)):[];
@@ -953,6 +960,7 @@ function applyOne(e){
   names(e.to).forEach(t=>{ const L=DATA.teachers[t]=DATA.teachers[t]||[];
     L.push(tpl?tpl.slice():[side==="elem"?"יסודי":"חטיבה",d,h,e.cls]); L.sort((a,b)=>a[1]-b[1]||a[2]-b[2]);
     (DATA.util||[]).forEach(u=>{ if(u.t===t) u.tot+=1; }); });
+  return true;
 }
 function addEditRows(rows){ const L=EDITS(), g=Date.now().toString(36); rows.forEach(r=>L.push(Object.assign({g:g},r))); saveEdits(L); closeModals(); render(); }
 function closeModals(){ document.querySelectorAll("body > div").forEach(d=>{if(d.style.position==="fixed")d.remove();}); }
