@@ -907,10 +907,11 @@ document.addEventListener("click",e=>{
 // לכל גרסה (המפורסמת / טיוטה / לוח הצעה) רשימה משלה: [{g, cls, key, from, to}] (g = קבוצה: החלפה = שתי שורות).
 // הנתונים המקוריים של כל גרסה נשמרים בצד (EDIT_SNAPS), והשינויים מוחלים מחדש בכל ציור - כך ביטול מחזיר בדיוק.
 const EDIT_SNAPS={};
+var EDIT_LOADED="";   // כתובת הטיוטה שהנתונים שלה מוצגים עכשיו ("" = המפורסמת)
 function editVer(){
   if(DATA.prop) return "prop:"+document.title;
-  const vp=document.getElementById("verpick");
-  return (vp&&vp.value)?"draft:"+vp.value.replace(/^.*\//,"").replace(/\.json$/,""):"published";
+  // לפי הגרסה שכבר נטענה ל-DATA, לא לפי הבורר: בזמן שטיוטה נטענת הבורר כבר מראה אותה אבל הנתונים עוד של הקודמת
+  return EDIT_LOADED?"draft:"+EDIT_LOADED.replace(/^.*\//,"").replace(/\.json$/,""):"published";
 }
 const EDITS_ALL=()=>{try{return JSON.parse(LS("gordon_edits")||"{}")||{};}catch(e){return {};}};
 const EDITS=()=>EDITS_ALL()[editVer()]||[];
@@ -1448,18 +1449,10 @@ function gapsView(){
       '<button class="jump" data-c="'+x.c+'" data-lvl="'+x.lvl+'" data-d="'+x.d+'" data-h="'+x.h+'">'+
       'הצג במערכת ←</button></div>';
   });
-  let sols="";
-  DATA.sol.forEach(s2=>{
-    const hi=(s2.i==="גבוהה")?" hi":"";
-    sols+='<div class="sol"><h3>'+s2.t+'<span class="imp'+hi+'">'+s2.i+'</span></h3><p>'+s2.d+'</p></div>';
-  });
   const dl=Object.keys(byday).map(k=>k+': '+byday[k]).join(" · ");
   return '<section class="card"><h2>'+g.length+' שעות ללא מורה</h2>'+
     '<div class="sub">'+(dl||"אין חוסרים")+' — לחיצה על "הצג במערכת" קופצת למשבצת בכיתה.</div>'+
-    '<div class="gaplist">'+rows+'</div></section>'+
-    '<section class="card"><h2>מהלכים רוחביים</h2>'+
-    '<div class="sub">פתרונות שסוגרים כמה חוסרים בבת אחת.</div>'+
-    '<div class="sollist">'+sols+'</div></section>';
+    '<div class="gaplist">'+rows+'</div></section>';
 }
 function jumpTo(cls,lvl,dn,hr){
   view=(lvl==="jun")?"jun":"elem"; pick=cls; render();
@@ -1771,13 +1764,15 @@ async function setupDraftPicker(){
   vp.onchange=async()=>{
     const pb=document.getElementById("propbanner"), dl=document.getElementById("difflegend");
     if(!DRAFT_PUB){ DRAFT_PUB={}; DRAFT_KEYS.forEach(k=>DRAFT_PUB[k]=DATA[k]); }
-    let src=DRAFT_PUB, nm="";
+    let src=DRAFT_PUB, nm=""; const want=vp.value;
     if(vp.value){
       try{ src=await (await fetch(vp.value+"?t="+Date.now(),{cache:"no-store"})).json(); nm=src.name||""; }
-      catch(e){ alert("לא הצלחתי לטעון את הטיוטה"); vp.value=""; src=DRAFT_PUB; }
+      catch(e){ if(vp.value!==want) return; alert("לא הצלחתי לטעון את הטיוטה"); vp.value=""; src=DRAFT_PUB; }
+      if(vp.value&&vp.value!==want) return;   // בינתיים נבחרה גרסה אחרת - היא תיטען בעצמה
+      if(!vp.value) src=DRAFT_PUB, nm="";
     }
     DRAFT_KEYS.forEach(k=>{ DATA[k]=(k in src)?src[k]:(k==="diff"||k==="tdiff"?{}:DRAFT_PUB[k]); });
-    DRAFT_ON=!!vp.value;
+    DRAFT_ON=!!vp.value; EDIT_LOADED=vp.value;
     if(pb){ pb.textContent=DRAFT_ON?"טיוטה - לא מפורסם · "+nm:""; pb.hidden=!DRAFT_ON; }
     if(dl) dl.style.display=DRAFT_ON?"flex":"none";
     render();

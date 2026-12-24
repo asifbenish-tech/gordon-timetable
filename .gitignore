@@ -24,3 +24,5 @@ ids_local.json
 proposals/*/build/
 proposals/*/out/
 sol_hat_model.json
+rules_report.json
+rules_report.txt

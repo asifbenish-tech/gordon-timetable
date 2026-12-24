@@ -72,6 +72,7 @@ def main():
     if reuse:
         for f in os.listdir(ROOT):
             if f.endswith((".py", ".html")) and os.path.isfile(os.path.join(ROOT, f)): shutil.copy2(os.path.join(ROOT, f), os.path.join(bdir, f))
+        shutil.rmtree(os.path.join(bdir, "published"), ignore_errors=True); shutil.copytree(os.path.join(ROOT, "published"), os.path.join(bdir, "published"))
         print("REUSE: משתמש בפתרון הקיים ב-build (בלי פותר ובלי מילוי)")
     else:
         shutil.rmtree(bdir, ignore_errors=True); os.makedirs(bdir)
@@ -179,6 +180,14 @@ def main():
     _real = [l for l in _real.strip().splitlines() if l.startswith(("בודק המציאות", "  ✗"))] or \
             ["בודק המציאות: נכשל - " + " | ".join(_real.strip().splitlines()[-2:])]
     print("\n".join(_real[:12]))
+    # בודק הכללים (rulecheck.py): המערכת הגמורה, כולל עריכות ידניות (subst), מול כל כללי הפותר. אזהרה בלבד
+    import rulecheck
+    _rr = os.path.join(bdir, "rules_report.txt")
+    if os.path.exists(_rr): os.remove(_rr)
+    # הצעה עם שינויים ידניים (subst): ה-extra וה-pins הישנים שלה הם הוראות לפותר, לא כללים - לא נבדקים
+    rulecheck.run(bdir, {k: v for k, v in env.items() if not (cfg.get("subst") and k in ("EXTRA", "PINS"))})
+    _real += io.open(_rr, encoding="utf-8").read().splitlines() if os.path.exists(_rr) else ["בודק הכללים: נכשל - לבדוק ידנית"]
+    print("\n".join(_real[-15:]))
 
     # 5. היקף ההשפעה: מול המפורסם תמיד; ומול הבסיס אם הוא הצעה
     sys.path.insert(0, ROOT)
@@ -234,8 +243,8 @@ def main():
     # שורת סיכום בעברית בראש היקף ההשפעה (כלל 2) + רישום הריצה לשחזור
     import re as _re, hashlib as _hl
     _p1 = next((l for l in out.splitlines() if l.startswith("שלב 1")), "")
-    _holes = sum(1 for c in SJ for k, v in SJ[c].items() if not v and not k.startswith("5,"))
-    _proved = "מוכח שאי אפשר פחות" if "OPTIMAL" in _p1 else "לא הוכח שזה המינימום"
+    _holes = sum(1 for c in SJ for k, v in SJ[c].items() if (not v or v == "חסר מורה") and not k.startswith("5,"))
+    _proved = "נקבע בשינויים ידניים, לא ע\"י הפותר" if cfg.get("subst") else "מוכח שאי אפשר פחות" if "OPTIMAL" in _p1 else "לא הוכח שזה המינימום"
     _dj = sum(1 for _ in diff(SJ, BJ, CLASSES, SLOTS)); _dh = sum(1 for _ in diff(SH, BH, HCLASSES, HSL))
     _summary = f"סיכום: {_holes} שעות בלי מורה ביסודי ({_proved}) · מול המפורסם {_dj} תאים ביסודי, {_dh} בחטיבה · זמן ריצה {int(_time.time()-_t0)} שנ'"
     lines = [_summary, ""] + _real + [""] + lines

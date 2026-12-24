@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# אילוצים אישיים של מורים אינם כאן: הם ב-data2.TCONS (נערכים בניהול הצוות). כאן רק כללים כלליים והעדפות.
 # כללי המערכת המפורסמת "מערכת אחרי חנוכה" (פורסמה 10.12.2026), מתוך proposals/leave_solve/extra.py.
 # רץ בכל הרצה של המנוע (גם בהצעות שיוצאות מ-"published"), לפני ה-extra של ההצעה. PUBLISHED_LAYER=0 מכבה.
 # אילוצים להצעת leave_solve (רץ בתוך engine.py, עם כל משתני המודל)
@@ -11,32 +12,8 @@ for _s in NONFRI:
     _tl += [alef_sub[("יפעת", c, _s)] for c in ALEF if ("יפעת", c, _s) in alef_sub]
     if _reg and _tl: m.Add(sum(_reg) + sum(_tl) <= 1)
 
-# ---- צופיה: בדיוק שעתיים אנגלית בכל כיתת ג ----
-for _c in ("ג לייה", "ג דליה", "ג דניאל"):
-    _v = [x[(_c, s, "צופיה")] for s in NONFRI if (_c, s, "צופיה") in x]
-    m.Add(sum(_v) == 2)
-
-# ---- שרית: יוצאת מו אורנה (השעתיים שלה עוברות לכיתתה) ----
-for _k in [k for k in x if k[2] == "שרית" and k[0] == "ו אורנה"]: m.Add(x[_k] == 0)
-
-# ---- ליאת: רביעי + עוד יום אחד לכל היותר ----
-_ld = []
-for _d in (0, 1, 2, 4):
-    _b = m.NewBoolVar(f"liat_d{_d}"); _ld.append(_b)
-    for _k in [k for k in x if k[2] == "ליאת" and k[1][0] == _d]: m.Add(x[_k] <= _b)
-m.Add(sum(_ld) <= 1)
-# 06.12: אם ליאת עובדת - אחד מהיומיים הוא רביעי (יום אחר רק יחד עם רביעי)
-_lw = m.NewBoolVar("liat_wed")
-for _k in [k for k in x if k[2] == "ליאת" and k[1][0] == 3]: m.Add(x[_k] <= _lw)
-for _b in _ld: m.Add(_b <= _lw)
-
 _MIN2_EX = {tuple(p) for p in MIN2_EXEMPT}   # data2: זוגות מורה-כיתה שהמנהל ביקש להם שעה אחת
-# ---- ניר: שלישי (מגמה) + עד יומיים נוספים; בכל כיתה שהוא נכנס אליה - לפחות שעתיים ----
-_nd = []
-for _d in (0, 1, 3, 4):
-    _b = m.NewBoolVar(f"nir_d{_d}"); _nd.append(_b)
-    for _k in [k for k in x if k[2] == "ניר" and k[1][0] == _d]: m.Add(x[_k] <= _b)
-m.Add(sum(_nd) <= 2)
+# ---- ניר (ימים: MAXDAYS): בכל כיתה שהוא נכנס אליה - לפחות שעתיים ----
 for _c in CLASSES:
     _v = [x[k] for k in x if k[2] == "ניר" and k[0] == _c]
     if _v and ("ניר", _c) not in _MIN2_EX:
@@ -65,12 +42,6 @@ for _c in ("ז אלי", "ז נעמי"):
         if (_c, (2, _h)) in hfree: m.Add(hfree[(_c, (2, _h))] == 1)
 print("leave_solve extra: יפעת תל\"ן/כיתה, צופיה 2 בכל ג, שרית, ליאת, ניר, ריכוז שעות, טלי בב אביטל, מרים")
 
-# ---- שרית: 14 שעות בכיתתה (כולל שישי) = 12 שיש לה היום + השעתיים מו אורנה ----
-_fx = sum(1 for (c, s), t in fixed.items() if t == "שרית" and c == "ו שרית")
-_sv = sum(x[k] for k in x if k[2] == "שרית" and k[0] == "ו שרית")
-_sh = m.NewIntVar(0, 14, "sarit_short"); m.Add(_sv + _sh >= 14 - _fx)
-EXTRA_OBJ.append(3000 * _sh)        # רך וחזק
-
 # ---- פינת חי: אבי לא נשאר לבד עם כיתה - בשעות פינת החי תמיד יש מורה ----
 from data import PINAT_CHAI as _PC
 for (_c, _s) in _PC:
@@ -92,12 +63,6 @@ _yt += [alef_sub[("יעל", c, s2)] for c in ALEF for s2 in NONFRI if s2[0] == 4
 m.Add(sum(_yt) <= 4)
 for _k in [k for k in hf if k[2] == "חגית" and k[1][0] not in (0, 1, 2, 3)]: m.Add(hf[_k] == 0)
 
-# ---- מרים: שיעור אחד עובר מחמישי לראשון (המנהל 06.12) - בחמישי עד 6 שעות, בראשון לפחות 3 (יסודי + חטיבה) ----
-def _mir_day(_d):
-    return [x[k] for k in x if k[2] == "מרים" and k[1][0] == _d] + [hx[k] for k in hx if k[3] == "מרים" and k[1][0] == _d]
-m.Add(sum(_mir_day(4)) <= 6)
-m.Add(sum(_mir_day(0)) >= 3)
-
 # ---- לפחות שעתיים בכיתה (המנהל 06.12): מורה שנכנס/ת לכיתה שאינה כיתתו/ה - 0 או לפחות 2 שעות בשבוע ----
 # חוץ מספורט (מכסה קבועה לכל כיתה), משחקי חשיבה (FIXED_LESSONS) ותל"ן.
 _MIN2_SKIP = {"פאני", "חסן", 'תל"ן', "אופיר"} | {t for (t, _l) in FIXED_LESSONS.values()}
@@ -110,7 +75,7 @@ for _c in CLASSES:
             for _vv in _v: m.Add(_vv == 0)
             continue
         _in = m.NewBoolVar(f"min2_{_t}_{_c}")
-        m.Add(sum(_v) >= 2).OnlyEnforceIf(_in); m.Add(sum(_v) == 0).OnlyEnforceIf(_in.Not()); _nm2 += 1
+        m.Add(sum(_v) >= 2).OnlyEnforceIf(_in); m.Add(sum(_v) == 0).OnlyEnforceIf(_in.Not()); _nm2 += 1   # מורה שנכנס/ת לכיתה - לפחות שעתיים בשבוע
 print(f"לפחות שעתיים בכיתה: {_nm2} זוגות מורה-כיתה")
 
 # ==== בדיקת עומק 06.12 (אושר ע"י המנהל): מעברים בתוך הבית + צבי + פאני/חסן (ראו deep_check/README.md) ====
@@ -122,8 +87,6 @@ if FIXED_FREE.get("צבי"):
         if not _v or any(t2=="צבי" and c2==_c for (c2,s2),(t2,l2) in FIXED_LESSONS.items()): continue
         _in=m.NewBoolVar(f"zmin2_{_c}")
         m.Add(sum(_v)>=2).OnlyEnforceIf(_in); m.Add(sum(_v)==0).OnlyEnforceIf(_in.Not())
-# ---- שרית: 14 שעות בכיתתה - קשיח ----
-m.Add(_sh==0)
 # ---- (רך, 07.12) אף מורה לא מלמד/ת פחות שעות מבגרסה הקודמת (baseline_J = הטיוטה, stab_from) - בלי שעות משרה לא מנוצלות ----
 import json as _j9, io as _i9
 _dr9=_j9.load(_i9.open("baseline_J.json",encoding="utf-8"))
@@ -133,11 +96,6 @@ for _t9,_n9 in _cnt9.items():
     _v9=[x[k] for k in x if k[2]==_t9]
     if _v9:   # 07.12: רך (היה קשיח) - הטיוטה הקודמת נבנתה כשלייה הייתה בשני מקומות (מעגל + תנ"ך), ולכן אי אפשר לשמור את כל הספירות
         _lost9=m.NewIntVar(0,_n9,f"lost_{_t9}"); m.Add(sum(_v9)+_lost9>=_n9); EXTRA_OBJ.append(4000*_lost9)
-
-# ---- אופיר (07.12, המנהל): שעה אחת בו אורנה ושעה אחת בו שרית (מגמת חדשנות - פטור מכלל השעתיים) ----
-for _c in ("ו אורנה","ו שרית"):
-    _v=[x[k] for k in x if k[2]=="אופיר" and k[0]==_c]
-    if _v: m.Add(sum(_v)==1)
 
 # ---- מחנך/ת פותח/ת את היום בכיתתו/ה (07.12, המנהל: "לנסות") - רך: קנס על כל יום עבודה שבו מישהו אחר בש1 ----
 _OPEN_W = 6000   # שווה כ-6 תאים שזזים (STAB 1000)
@@ -153,13 +111,6 @@ pass   # 07.12: הקבוצות לא חייבות להיות שוות - 7 עד 11
 for _p1, _p2 in ((("ה דני","ה תניה"), ("ו אורנה","ו שרית")) if NIR_PARALLEL else ()):
     m.Add(sum(x[k] for k in x if k[2]=="ניר" and k[0]==_p1) == sum(x[k] for k in x if k[2]=="ניר" and k[0]==_p2))
 
-# ---- לייה / אורנה (07.12, המנהל): לייה שעתיים בג דליה ולא בו אורנה; אורנה בכיתתה ולא בג דליה ----
-def _cnt(_t,_c): return sum(x[k] for k in x if k[2]==_t and k[0]==_c)
-m.Add(_cnt("לייה","ו אורנה")==0); m.Add(_cnt("לייה","ג דליה")==LEAH_DALIA_HOURS); m.Add(_cnt("אורנה","ג דליה")==0)
-# המנהל: אורנה רק בכיתתה; לייה רק בכיתתה ובג דליה
-m.Add(sum(x[k] for k in x if k[2]=="אורנה" and k[0]!="ו אורנה")==0)
-m.Add(sum(x[k] for k in x if k[2]=="לייה" and k[0] not in ("ג לייה","ג דליה"))==0)
-
 # ==================== מפרט המנהל 08.12 - קשיח: ימים, סדירויות, ה+ו בלי שעה בודדת, תניה+אורנה, ענבל, יפעת. השאר "עדיף" ====================
 import json as _jS, io as _iS
 import os as _osS
@@ -173,15 +124,6 @@ def _pdays(t):
     d|={int(k[0]) for c in _PH for k,v in _PH[c].items() if v and t in v.split(" – ")[-1].split(" + ")}
     return d
 def _cls(t,c): return [x[k] for k in x if k[2]==t and k[0]==c]
-# --- קשיח 1: ימי עבודה כמו במפורסם (חריגים: מורים חדשים/מגדילים; יפעת = הימים של אביטל) ---
-_NEWT={"טלי","ניר","ענבל","ליאת","חגית","יעל","יפעת","צבי"}
-for _t in {k[2] for k in x}|{k[3] for k in hx}:
-    if _t in _NEWT or _t=='תל"ן': continue
-    _dd=_pdays(_t)
-    if not _dd: continue
-    for _k in [k for k in x if k[2]==_t and k[1][0] not in _dd]: m.Add(x[_k]==0)
-    for _k in [k for k in hx if k[3]==_t and k[1][0] not in _dd]: m.Add(hx[_k]==0)
-for _k in [k for k in x if k[2]=="יפעת" and k[1][0] not in _pdays("אביטל")]: m.Add(x[_k]==0)
 # --- קשיח 3: ה+ו - אין מורה לשעה אחת (חוץ מאופיר: שעה אחת בכל כיתת ו) ---
 for _c in [c for c in CLASSES if c[0] in "הו"]:
     for _t in sorted(allowed[_c]):
@@ -193,11 +135,6 @@ for _c in [c for c in CLASSES if c[0] in "הו"]:
 for _t in ("תניה","אורנה"):
     _pc=_pcells(_t)
     for _k in [k for k in x if k[2]==_t]: m.Add(x[_k]==(1 if (_k[0],_k[1]) in _pc else 0))
-# --- קשיח 5: ענבל - אין שעה 6 (מועדונית) ---
-for _k in [k for k in x if k[2]=="ענבל" and k[1][1]>=6]: m.Add(x[_k]==0)
-# --- קשיח 6: יפעת רק בב אביטל ---
-for _k in [k for k in x if k[2]=="יפעת" and k[0] not in ("ב אביטל","ב יערה")]: m.Add(x[_k]==0)
-m.Add(sum(_cls("יפעת","ב יערה"))<=2)   # 08.12: מותר ליפעת שעתיים בב יערה
 # --- עדיף (קנסות) ---
 _W=600
 def _keep(t,w=_W):   # כמה שפחות שינוי מהמפורסם ביסודי
@@ -224,7 +161,5 @@ _short(sum(_cls("אינס","ד מירי")),6,tag="ines_m"); _short(sum(_cls("א�
 EXTRA_OBJ += [300*x[k] for k in x if k[2]=="יערה" and k[0][0]=="ו"]
 EXTRA_OBJ += [300*x[k] for k in x if k[2]=="אינס" and k[0][0] in "הו"]
 print("מפרט 08.12: הוחל (קשיח + עדיף)")
-# ---- 08.12: תמיר שעתיים בכל כיתת ו ----
-for _c in ("ו אורנה","ו שרית"): m.Add(sum(_cls("תמיר",_c))==2)   # 08.12: שעתיים בכל כיתת ו
 # ---- 08.12: שרית - לא יום שלם עם הכיתה בשני (עדיף עד 4 שעות שם ביום שני) ----
 _sm=m.NewIntVar(0,6,"sarit_mon"); m.Add(sum(x[k] for k in x if k[2]=="שרית" and k[0]=="ו שרית" and k[1][0]==1)-_sm<=4); EXTRA_OBJ.append(1500*_sm)

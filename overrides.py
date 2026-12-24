@@ -50,7 +50,10 @@ def _apply_file(g, section, only, label, p):
         if isinstance(cur, dict) and isinstance(val, dict):
             for k, x in val.items():
                 if x is None: cur.pop(k, None)
-                elif isinstance(cur.get(k), dict) and isinstance(x, dict): cur[k].update(x)
+                elif isinstance(cur.get(k), dict) and isinstance(x, dict):
+                    for kk, xx in x.items():          # גם בפנים: null = השדה יורד (למשל ביטול "בלי חלונות")
+                        if xx is None: cur[k].pop(kk, None)
+                        else: cur[k][kk] = xx
                 else: cur[k] = x
         else:
             g[name] = val

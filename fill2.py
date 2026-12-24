@@ -33,7 +33,10 @@ def ok(t,c,d,h):
         if d not in days and len(days)>=md: return False
     if t in ABSENT: return False                                    # בחופשה - לא ממלא/ת
     if FILL_MIN2 and t != HOMEROOM.get(c) and not any(v == t for v in S[c].values()): return False   # לא שעה בודדת בכיתה
-    if t in FILL_DAYS and DAY_NAMES[d] not in FILL_DAYS[t]: return False   # data2.FILL_DAYS
+    _cm=tcons_class_max(t,c)                                        # only_classes / class_hours
+    if _cm is not None and sum(1 for v in S[c].values() if v==t)>=_cm: return False
+    _em=(TCONS.get(t) or {}).get("elem_day_max",{}).get(d)
+    if _em is not None and sum(1 for cc in CLASSES for hh in range(1,9) if S[cc].get(f'{d},{hh}')==t)>=_em: return False
     if tcons_blocked(t,d,h,DAY_HOURS[d]): return False      # TCONS ב-data2 (מקור אחד עם המנוע)
     if DAY_NAMES[d] in off: return False
     if (d,h) in (UNAVAIL2.get(t,[])+EVENTS2.get(t,[])+HEV.get(t,[])): return False
