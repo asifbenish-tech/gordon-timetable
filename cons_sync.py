@@ -9,7 +9,7 @@
        ומדפיס overrides. עם שם הצעה: כותב proposals/<שם>/proposal.json
        שאפשר להריץ ב-propose.py. הנתונים בקבצי המקור משתנים רק אחרי אישור.
    מזהה רשומה: "t_" + hex(utf8(שם)) - כי מזהי מסמכים חייבים להיות ASCII."""
-import io, json, os, sys, collections
+import io, json, os, re, sys, collections
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from data import QUOTA as EQ, DAY_NAMES
 from data import CLASSES as ECLASSES
@@ -19,7 +19,8 @@ JUN_EXTRA = {v["teacher"] for v in FRIDAY_COVER.values()} | {v["teacher"] for v 
 GRADES = ["ז", "ח", "ט"]
 def lists(): return {"classes": list(ECLASSES), "subjects": list(POOLS), "grades": GRADES}
 SED = __import__('data2').load_sed()   # מעגלי שיח (מפגשה) + ישיבת ניהול
-from data2 import NIHUL
+from data2 import NIHUL, REGS
+import rules as _R
 
 SKIP = {'תל"ן', "מגמות", "חסר מורה", "שרית + חסן", "מדעים חיצוני", "אבי קרן צבי"}
 
@@ -48,8 +49,8 @@ def current():
                 for h in SED["מעגלי שיח " + day]: ev[f"{d},{h}"] = "מעגל שיח"
         if t in NIHUL:
             for h in SED["ישיבת ניהול שלישי"]: ev[f"2,{h}"] = "ישיבת ניהול"
-        for (d, h) in EVENTS2.get(t, []): ev[f"{d},{h}"] = "סדירות"
-        for (d, h) in HEV.get(t, []): ev.setdefault(f"{d},{h}", "ישיבה/הדרכה")
+        for (d, h) in EVENTS2.get(t, []): ev[f"{d},{h}"] = next((r["name"] for r in REGS if r["day"] == d and h in r["hours"] and t in r["who"] and r["kind"] != "note" and not r.get("hide")), "סדירות")
+        for (d, h) in HEV.get(t, []): ev.setdefault(f"{d},{h}", next((r["name"] for r in REGS if r["day"] == d and h in r["hours"] and t in r["who"] and r["kind"] != "note" and not r.get("hide")), "ישיבה/הדרכה"))
         for (d, h), ts in MAGAMA.items():
             if t in ts: ev[f"{d},{h}"] = "מגמות"
         tc = {k: ({str(a): b for a, b in v.items()} if isinstance(v, dict) else v) for k, v in TCONS.get(t, {}).items()}
@@ -59,18 +60,39 @@ def current():
                    "jun_pools": [f"{sj}|{g}" for sj in POOLS for g in POOLS[sj] if t in POOLS[sj][g]],
                    "off": list(DAYS_OFF2.get(t) or []),
                    "events": ev, "unavail": [f"{d},{h}" for (d, h) in UNAVAIL2.get(t, [])],
-                   "tcons": tc, "maxdays": MAXDAYS.get(t)}
+                   "tcons": tc, "maxdays": MAXDAYS.get(t),
+                   # לקריאה בלבד: כללי בית הספר (rules.py) שהמורה מוזכר/ת בהם
+                   "rules": [f"{r['name']}: {r['desc']}" for r in _R.RULES if r["active"] and re.search(rf"(?<![א-ת]){re.escape(t)}(?![א-ת])", re.sub(r"(ז|ח|ט|ה|ו|ד|ג|ב|א) " + re.escape(t), "", r["name"] + " " + r["desc"]))]}
     return rows
 
 def clean_tc(tc):
     out = {}
     for k, v in (tc or {}).items():
-        if v in ("", None, False, [], {}): continue
+        if v is None or v is False or v == "" or v == [] or v == {}: continue
         if k == "day_until": v = {str(a): int(b) for a, b in v.items() if b}
         if k == "no_slots": v = [[int(a), int(b)] for a, b in v]
-        if k in ("max_hour", "max_days", "min_per_day", "max_gap"): v = int(v)
+        if k == "class_hours": v = {c: [x[0] or 0, x[1]] for c, x in v.items()}
+        if k in ("max_hour", "max_days", "min_per_day", "max_gap", "must_day", "max_run"): v = int(v)
         out[k] = v
     return out
+
+def _same(a, b): return json.dumps(a, ensure_ascii=False, sort_keys=True) == json.dumps(b, ensure_ascii=False, sort_keys=True)
+
+def rebase(r, b):
+    """רשומה מניהול הצוות שומרת גם את "base" - מה שהיה בלוח כשנשמרה. שדה שלא שונה אז מקבל את הערך של היום,
+       כך שרשומה ישנה לא מחזירה אחורה דברים שהשתנו בלוח בינתיים. רשומה בלי base (לפני 24.12): שדות חדשים נשארים כמו בלוח."""
+    r = dict(r); o = r.get("base"); btc = clean_tc(b["tcons"])
+    if o:
+        for k in ("off", "unavail", "maxdays", "quota", "maxq"):
+            if k in r and _same(r[k] or None, o.get(k) or None): r[k] = b.get(k)
+    if "tcons" in r:
+        tc, otc = clean_tc(r["tcons"]), clean_tc((o or {}).get("tcons"))
+        for k in set(tc) | set(btc) | set(otc):
+            keep = _same(tc.get(k), otc.get(k)) if o else (k in NEW_TC and k not in tc)
+            if keep: tc.pop(k, None); tc.update({k: btc[k]} if k in btc else {})
+        r["tcons"] = tc
+    return r
+NEW_TC = ("class_hours", "only_classes", "must_day", "max_run", "elem_day_max")   # שדות שנוספו 24.12
 
 def diff(rows_db):
     cur = current(); ov = {"data": {}, "data2": {}, "hdata": {}}; notes = []
@@ -86,17 +108,18 @@ def diff(rows_db):
     for r in rows_db:
         t = r.get("name") or tname(r["id"]); b = cur.get(t)
         if not b: notes.append(f"{t}: לא בקבצי המקור - מדלג"); continue
+        r = rebase(r, b)
         # משווים רק שדות שקיימים ברשומה: רשומה מניהול הצוות (tcons/<uid>) אין בה elem_classes/jun_pools/jun_cap - חסר = "לא שונה", לא "ריק"
         if "off" in r and norm(r.get("off", [])) != norm(b["off"]): ov["data2"].setdefault("DAYS_OFF2", {})[t] = r["off"]   # HOFF נגזר מכאן
         ec = {c: int(h) for c, h in (r.get("elem_classes") or {}).items() if h}
-        if "elem_classes" in r and b["side"] != "jun" and norm(ec) != norm(b["elem_classes"]):
+        if "elem_classes" in r and b["side"] != "jun" and norm(ec) != norm({c: h for c, h in b["elem_classes"].items() if h}):
             ov["data"].setdefault("QUOTA", {})[t] = {c: ec.get(c) for c in set(ec) | set(b["elem_classes"])}   # None = הכיתה יורדת
         for key, tab, sec in (("jun_cap", "CAP", "hdata"), ("maxq", "MAXQ2", "data2"), ("quota", "QUOTA_FILE", "data2")):
             if key in r and (r.get(key) or None) != (b.get(key) or None): ov[sec].setdefault(tab, {})[t] = r.get(key) or None
         _ua = sorted(r.get("unavail") or []); _ub = sorted(b["unavail"] or [])   # שעות חסומות (UNAVAIL2) - היה חסר כאן
         if "unavail" in r and _ua != _ub: ov["data2"].setdefault("UNAVAIL2", {})[t] = [[int(z) for z in u.split(",")] for u in _ua] or None
         tc = clean_tc(r.get("tcons"))
-        if "tcons" in r and norm(tc) != norm(clean_tc(b["tcons"])): ov["data2"].setdefault("TCONS", {})[t] = tc or None
+        if "tcons" in r and norm(tc) != norm(clean_tc(b["tcons"])): ov["data2"].setdefault("TCONS", {})[t] = {**tc, **{k: None for k in clean_tc(b["tcons"]) if k not in tc}} if tc else None   # null = שדה שבוטל
         if "maxdays" in r and b["side"] != "jun" and (r.get("maxdays") or None) != (b["maxdays"] or None): ov["data2"].setdefault("MAXDAYS", {})[t] = r.get("maxdays") or None
         if r.get("note"): notes.append(f"{t}: הערה - {r['note']}")
     ov = {k: v for k, v in ov.items() if v}

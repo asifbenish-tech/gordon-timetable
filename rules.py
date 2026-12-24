@@ -189,14 +189,6 @@ def r_ines_mirit(c):
         if v: m.Add(sum(v) == n)
 
 
-def r_sima_four(c):
-    """סימה: בדיוק 4 שעות בכל אחת מכיתותיה (ד-ו)."""
-    m, x, NONFRI = c["m"], c["x"], c["NONFRI"]
-    for cls in ("ד מירי", "ד אינס", "ה דני", "ה תניה", "ו אורנה", "ו שרית"):
-        v = [x[(cls, s, "סימה")] for s in NONFRI if (cls, s, "סימה") in x]
-        if v: m.Add(sum(v) == 4)
-
-
 def r_pani_pe_overlap(c):
     """פאני: כמה שפחות חפיפה עם בלוקי הספורט של החטיבה (קנס; ביטול מלא אינו אפשרי)."""
     x = c["x"]
@@ -232,8 +224,6 @@ RULES = [
     {"id": "ines_mirit", "name": "אינס בד מירי", "active": False,   # כבוי מ-20.12 (שינויים במערכת חנוכה: אינס בה תניה, 6 בד מירי)
      "fn": r_ines_mirit,
      "desc": "אינס 8 שעות בד מירי, ולא בה תניה."},
-    {"id": "sima_four", "name": "סימה 4 בכל כיתה", "active": True, "fn": r_sima_four,
-     "desc": "סימה בדיוק 4 שעות בכל אחת מכיתות ד-ו."},
     {"id": "pani_pe_overlap", "name": "פאני וספורט החטיבה", "active": True, "fn": r_pani_pe_overlap,
      "desc": "כמה שפחות שעות של פאני בזמן הספורט השכבתי של החטיבה."},
     {"id": "tamir_friday_own", "name": "תמיר בשישי עם כיתתו", "active": False, "fn": r_tamir_friday_own,

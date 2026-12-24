@@ -72,6 +72,7 @@ def main():
     if reuse:
         for f in os.listdir(ROOT):
             if f.endswith((".py", ".html")) and os.path.isfile(os.path.join(ROOT, f)): shutil.copy2(os.path.join(ROOT, f), os.path.join(bdir, f))
+        shutil.rmtree(os.path.join(bdir, "published"), ignore_errors=True); shutil.copytree(os.path.join(ROOT, "published"), os.path.join(bdir, "published"))
         print("REUSE: משתמש בפתרון הקיים ב-build (בלי פותר ובלי מילוי)")
     else:
         shutil.rmtree(bdir, ignore_errors=True); os.makedirs(bdir)
@@ -179,6 +180,14 @@ def main():
     _real = [l for l in _real.strip().splitlines() if l.startswith(("בודק המציאות", "  ✗"))] or \
             ["בודק המציאות: נכשל - " + " | ".join(_real.strip().splitlines()[-2:])]
     print("\n".join(_real[:12]))
+    # בודק הכללים (rulecheck.py): המערכת הגמורה, כולל עריכות ידניות (subst), מול כל כללי הפותר. אזהרה בלבד
+    import rulecheck
+    _rr = os.path.join(bdir, "rules_report.txt")
+    if os.path.exists(_rr): os.remove(_rr)
+    # הצעה עם שינויים ידניים (subst): ה-extra וה-pins הישנים שלה הם הוראות לפותר, לא כללים - לא נבדקים
+    rulecheck.run(bdir, {k: v for k, v in env.items() if not (cfg.get("subst") and k in ("EXTRA", "PINS"))})
+    _real += io.open(_rr, encoding="utf-8").read().splitlines() if os.path.exists(_rr) else ["בודק הכללים: נכשל - לבדוק ידנית"]
+    print("\n".join(_real[-15:]))
 
     # 5. היקף ההשפעה: מול המפורסם תמיד; ומול הבסיס אם הוא הצעה
     sys.path.insert(0, ROOT)

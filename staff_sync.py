@@ -6,7 +6,7 @@
 
    python staff_sync.py pull                 -> app_data/tcons.json (מקומי, ב-.gitignore) + סיכום
    python staff_sync.py diff <שם הצעה>       -> pull + proposals/<שם>/proposal.json (overrides) -> propose.py
-   python staff_sync.py diff <שם> --file X   -> מקובץ dump במקום מהמאגר (בדיקות / ייצוא ידני)
+   python staff_sync.py diff <שם> --file X   -> ממה שהמנהל העתיק ("כל האילוצים" -> "העתקה לקלוד" בניהול הצוות), בלי מפתח
 
    גישה: חשבון שירות של gordon-staff עם הרשאת קריאה בלבד (Cloud Datastore Viewer), מפתח JSON
    במשתנה הסביבה GS_KEY (את המפתח מזינים בהגדרות הסביבה - לא בצ'אט ולא בגיט).
@@ -34,6 +34,11 @@ def dec_pairs(tc):
     pair = lambda x: isinstance(x, str) and re.fullmatch(r"\d+,\d+", x)
     return {k: ([[int(a) for a in x.split(",")] for x in v] if isinstance(v, list) and v and all(pair(x) for x in v) else v) for k, v in tc.items()}
 
+def _dec_row(r):
+    if "tcons" in r: r["tcons"] = dec_pairs(r["tcons"])
+    if isinstance(r.get("base"), dict): r["base"]["tcons"] = dec_pairs(r["base"].get("tcons"))
+    return r
+
 def _token():
     key = os.environ.get("GS_KEY")
     if not key: sys.exit("חסר GS_KEY (מפתח JSON של חשבון שירות לקריאה בלבד של gordon-staff) - ראו בראש הקובץ")
@@ -54,7 +59,7 @@ def pull():
         if "error" in raw: sys.exit("שגיאת Firestore: " + raw["error"].get("message", "?"))
         for d in raw.get("documents", []):
             r = {k: _decode(v) for k, v in d.get("fields", {}).items()}; r["id"] = d["name"].split("/")[-1]
-            r["tcons"] = dec_pairs(r.get("tcons")); rows.append(r)
+            rows.append(_dec_row(r))
         nt = raw.get("nextPageToken"); url = (URL + "&pageToken=" + nt) if nt else None
     os.makedirs("app_data", exist_ok=True)
     io.open("app_data/tcons.json", "w", encoding="utf-8").write(json.dumps(rows, ensure_ascii=False, indent=1))
@@ -65,8 +70,9 @@ if __name__ == "__main__":
     if cmd not in ("pull", "diff"): print(__doc__); sys.exit(2)
     if "--file" in sys.argv:
         rows = json.load(io.open(sys.argv[sys.argv.index("--file") + 1], encoding="utf-8"))
+        if isinstance(rows, dict) and rows.get("kind") == "gordon-tcons": rows = rows["rows"]     # "העתקה לקלוד" בניהול הצוות
         rows = rows if isinstance(rows, list) else list(rows.values())
-        for r in rows: r["tcons"] = dec_pairs(r.get("tcons"))
+        for r in rows: _dec_row(r)
     else:
         rows = pull()
     print(f"ניהול הצוות: {len(rows)} אנשי צוות עם אילוצים/משרה ששונו")

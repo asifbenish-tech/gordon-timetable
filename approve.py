@@ -61,4 +61,5 @@ else:
         print('צופיה: baseline_co.json עודכן')
     except FileNotFoundError:
         print('co_zofia3.json חסר - אין בסיס לשעות צופיה')
+    import rulecheck; rulecheck.accept()      # מה שהמערכת המאושרת שוברת מהכללים = חריג מאושר (published/exceptions.json)
     print("מכאן הפותר ישמור על המערכת הזו. לדחוף ל-master כדי לפרסם.")

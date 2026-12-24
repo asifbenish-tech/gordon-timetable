@@ -25,7 +25,10 @@ def blk(t):
     for (d,h),tt in MAGAMA.items():
         if t in tt: b.add((d,h))
     return b
-BLOCK={t:blk(t) for t in set(list(QUOTA)+list(POOL))}
+# TCONS.class_hours עם מינימום/תקרה מעל 0 = המורה מותר/ת בכיתה גם בלי מכסה או POOL
+CH_ALLOW={t:[c for c,(lo,hi) in cf.get("class_hours",{}).items() if c in CLASSES and hi!=0] for t,cf in TCONS.items() if t not in ABSENT}
+CH_ALLOW={t:v for t,v in CH_ALLOW.items() if v}
+BLOCK={t:blk(t) for t in set(list(QUOTA)+list(POOL)+list(CH_ALLOW))}
 ALEF=["א אנה","א פנינה"]
 def tb(c):
     b=set()
@@ -48,7 +51,10 @@ fixed[("ה תניה",(5,FRI_SWAP))]="דני"     # ודני לכיתה שלה - 
 rem={t:dict(v) for t,v in QUOTA.items()}
 for (c,s),t in fixed.items(): rem[t][c]-=1
 
-m=cp_model.CpModel()
+import modelkit
+m=modelkit.Model()          # כל אילוץ זוכר מאיזו שורה הוא בא (modelkit.py): בדיקת מערכת קיימת + חריגים מאושרים
+_AUDIT=os.environ.get("AUDIT")=="1"
+_EXC=modelkit.load_exceptions()
 # ---- חטיבה: ספורט שכבתי, 3 שעות רצופות בראשון ובחמישי/רביעי -> חוסם את שרית וחסן ----
 pe={}
 for tag,d,maxst in (("sun",0,3),("wed",3,4)):
@@ -67,6 +73,8 @@ for t,q in rem.items():
     for c in q: allowed[c].add(t)
 for t,(cap,cls) in POOL.items():
     for c in cls: allowed[c].add(t)
+for t,cs in CH_ALLOW.items():
+    for c in cs: allowed[c].add(t)
 if PE_SWAP:   # data2: פאני וחסן יכולים להחליף כיתות (כל כיתה עם הספורט שלה)
     for c in CLASSES:
         if rem.get("חסן",{}).get(c,0)+rem.get("פאני",{}).get(c,0)>0: allowed[c]|={"חסן","פאני"}
@@ -78,6 +86,16 @@ for c in CLASSES:
         for s in NONFRI:
             if s in b: continue
             x[(c,s,t)]=m.NewBoolVar(f"x{c}{s}{t}")
+# תאים שאושרו למרות שהמורה חסום/ה שם או לא ברשימת מורי הכיתה (published/exceptions.json); AUDIT: כל תא של המערכת הנבדקת
+_xcells=[(e["class"],(e["day"],e["hour"]),e["teacher"]) for e in _EXC["cells"]
+         if __import__("rulecheck").why(globals(),e["class"],(e["day"],e["hour"]),e["teacher"])==e["why"]]   # רק אם הסיבה היא זו שאושרה: יום חופש חדש גובר על חריג ישן
+if _AUDIT:
+    _aJ=json.load(io.open("sol_J.json",encoding="utf-8")); _known=set(BLOCK)|{'תל"ן'}
+    _xcells+=[(c,s,_aJ[c].get(f"{s[0]},{s[1]}")) for c in CLASSES for s in NONFRI if _aJ[c].get(f"{s[0]},{s[1]}") in _known]
+_forced=[]
+for _c,_s,_t in _xcells:
+    if (_c,_s,_t) in x or _t in ABSENT: continue
+    allowed[_c].add(_t); x[(_c,_s,_t)]=m.NewBoolVar(f"x{_c}{_s}{_t}"); _forced.append((_c,_s,_t))
 # שרית/חסן חסומים בשעות הספורט של החטיבה
 for c in CLASSES:
     for t in ("שרית","חסן"):
@@ -92,7 +110,7 @@ if ZOFIA_CO and ("א פנינה",(2,6),"צופיה") in x: m.Add(x[("א פנינ
 for t in ("חסן","פאני"):
     for c in CLASSES:
         v=[x[(c,s,t)] for s in NONFRI if (c,s,t) in x]
-        if v and not PE_SWAP: m.Add(sum(v)==rem.get(t,{}).get(c,0))
+        if v and not PE_SWAP: m.Add(sum(v)==rem.get(t,{}).get(c,0))   # מספר שעות הספורט של כל מורה בכל כיתה - קבוע
 if PE_SWAP:   # כל כיתה - אותו מספר שעות ספורט; כל מורה - אותו סך שעות
     for c in CLASSES:
         v=[x[(c,s,t)] for t in ("חסן","פאני") for s in NONFRI if (c,s,t) in x]
@@ -105,6 +123,7 @@ for _t,_maxd in MAXDAYS.items():
     _dv=[]
     for d in range(5):
         b=m.NewBoolVar(f"wd_{_t}_{d}"); _dv.append(b)
+        if any(_t in tt for (dd,hh),tt in MAGAMA.items() if dd==d): m.Add(b==1)   # יום של מגמה הוא יום עבודה
         for c in CLASSES:
             for h in range(1,DAY_HOURS[d]+1):
                 if (c,(d,h),_t) in x: m.Add(x[(c,(d,h),_t)]<=b)
@@ -166,25 +185,6 @@ for t in set(CIR_TUE)|set(NIHUL):                            # מגמות חוס
             if t in NIHUL:   m.Add(nb[h]==0)
 
 # ---- תיקונים לפי המשוב ----
-# דני: 11 בכיתתו + 9 אצל תניה = 20 בדיוק (כולל שעת ההחלפה בשישי).
-# 10/10 אינו פתיר יחד עם ההחלפה בשישי - נבדק, וגם 12/8 ו-9/11 אינם פתירים.
-for c,n in (("ה דני",11),("ה תניה",9)):
-    v=[x[(c,s,"דני")] for s in NONFRI if (c,s,"דני") in x]
-    fx=sum(1 for (cc,ss),tt in fixed.items() if tt=="דני" and cc==c)
-    if v and "splits" not in RELAX: m.Add(sum(v)==n-fx)
-# מינימום שעות של מחנך/ת בכיתתו/ה (כולל שישי) - HOME_MIN ב-data2. דניאל: גם לא בכיתות ו
-for _c,_n in HOME_MIN.items():
-    v=[x[(_c,s,HOMEROOM[_c])] for s in NONFRI if (_c,s,HOMEROOM[_c]) in x]
-    fx=sum(1 for (cc,ss),tt in fixed.items() if tt==HOMEROOM[_c] and cc==_c)
-    if v and "splits" not in RELAX: m.Add(sum(v)>=_n-fx)
-for c in ("ו שרית","ו אורנה"):
-    v=[x[(c,s,"דניאל")] for s in NONFRI if (c,s,"דניאל") in x]
-    if v: m.Add(sum(v)<=2)
-# תניה: 11 בכיתתה + 6 בה דני = 17 הוראה + שיעור הדרכה (ראשון ש3) = 18
-for _ct,_nt in (("ה תניה",11),("ה דני",6)):
-    _fxt=sum(1 for (cc,ss),tt in fixed.items() if tt=="תניה" and cc==_ct)
-    _vt=[x[(_ct,s,"תניה")] for s in NONFRI if (_ct,s,"תניה") in x]
-    if _vt and "splits" not in RELAX: m.Add(sum(_vt)==_nt-_fxt)
 # צופיה: 2 שעות אנגלית בכל כיתת ג, וסה"כ עד 18 (ZOFIA_CO=False: לפי QUOTA בלבד, בלי מקבילות)
 for c,n in ((("ג לייה",2),("ג דליה",2),("ג דניאל",3)) if ZOFIA_CO else ()):
     v=[x[(c,s,"צופיה")] for s in NONFRI if (c,s,"צופיה") in x]
@@ -237,11 +237,6 @@ m.Add(sum(_mv)>=13)
 _ml=[x[k] for k in x if k[2]=="מרים" and k[0][0] in "אבג"]
 m.Add(sum(_ml)>=6)
 
-# מרים: אפס יסודי בשלישי (שמורה לחטיבה), מקס 4 ביום בשאר הימים
-for d in range(5):
-    dv=[x[(c,(d,h),"מרים")] for c in CLASSES for h in range(1,DAY_HOURS[d]+1) if (c,(d,h),"מרים") in x]
-    if dv: m.Add(sum(dv)<=(4 if d==2 else 5))   # ניסוי: עד 2 ביסודי בשלישי   # סטאז עברית - עד 5 ביום
-
 empty={}
 for c in CLASSES:
     for s in NONFRI:
@@ -269,10 +264,10 @@ for c in CLASSES:
             cap=DAYCAP_EXC.get((c,t),cap)         # חריגים ב-data2 (למשל לי-אור בד מירי: 3)
             for d in range(5):
                 dv=[x[(c,(d,h),t)] for h in range(1,DAY_HOURS[d]+1) if (c,(d,h),t) in x]
-                if dv: m.Add(sum(dv)<=cap)
+                if dv: m.Add(sum(dv)<=cap)   # מורה מקצועי/ת: לא יותר מדי שעות באותה כיתה באותו יום
 for t,(cap,cls) in POOL.items():
-    m.Add(sum(x[(c,s,t)] for c in cls for s in NONFRI if (c,s,t) in x)
-          <= sum(rem.get(t,{}).get(c,0) for c in cls)+cap)
+    _pv=sum(x[(c,s,t)] for c in cls for s in NONFRI if (c,s,t) in x)
+    m.Add(_pv<=sum(rem.get(t,{}).get(c,0) for c in cls)+cap)   # תקרת השעות ביסודי של המורה (ELEM_POOL + מכסות)
 for t,q in MAXQ2.items():
     v=[x[(c,s,t)] for c in CLASSES for s in NONFRI if (c,s,t) in x]
     fx=sum(1 for (c,s),tt in fixed.items() if tt==t)
@@ -537,9 +532,6 @@ for _h in range(1,7):
 # ---- חסימת מורי חטיבה בצד היסודי לפי ימי החופש והסדירויות שלהם ----
 from hdata import HOFF as _HOFF, HEV as _HEV, HDAY as _HDAY
 MAXH=max(_HDAY)   # השעה האחרונה ביום (7; 8 אם יפתחו שעה שמינית ב-hdata)
-# אופיר: עד 3 שעות בכיתות ו, רק ביום שלישי
-for _ko in [k for k in x if k[2]=="אופיר" and k[1][0]!=2]:
-    m.Add(x[_ko]==0)
 # אלי: בדיוק שעתיים מתמטיקה בכל אחת מכיתות ו
 for _c6 in ("ו אורנה","ו שרית"):
     _v6=[x[k] for k in x if k[2]=="אלי" and k[0]==_c6]
@@ -673,10 +665,6 @@ for _dn in range(6):
         _vn=[hx[k] for k in hx if k[3]=="נעמי" and k[1]==(_dn,_hn)]
         if not _vn: continue
         _b=m.NewBoolVar(f"nm{_dn}{_hn}"); m.AddMaxEquality(_b,_vn); _nb[(_dn,_hn)]=_b
-for _dn in range(5):
-    for _hn in range(1,HDAY[_dn]-2):
-        _w=[_nb[(_dn,_hn+i)] for i in range(4) if (_dn,_hn+i) in _nb]
-        if len(_w)==4 and "NB" not in set(os.environ.get("REL","").split(",")): m.Add(sum(_w)<=3)
 _fri=[_nb[(5,_hn)] for _hn in range(1,HDAY[5]+1) if (5,_hn) in _nb]
 if _fri and "NB" not in set(os.environ.get("REL","").split(",")): m.Add(sum(_fri)==4)
 
@@ -746,8 +734,6 @@ _eli_nmi=[hx[("ז נעמי",s2,sj,"אלי")] for s2 in HSLOTS for (sj,t) in pair
 for _k7 in [k for k in hx if k[0]=="ח גלית" and k[3]=="אלי" and k[1][1]==7]:
     m.Add(hx[_k7]==0)
 _REL=set(os.environ.get("REL","").split(","))
-if "ELI" not in _REL:   # המספרים ב-hdata.TEACHER_CLASS_HOURS (מקור אחד)
-    m.Add(sum(_eli_own)==TEACHER_CLASS_HOURS[("אלי","ז אלי")]); m.Add(sum(_eli_nmi)==TEACHER_CLASS_HOURS[("אלי","ז נעמי")])
 _ch=[hx[("ז אלי",s2,"חינוך","אלי")] for s2 in HSLOTS if ("ז אלי",s2,"חינוך","אלי") in hx]
 
 _tn=[hx[("ז אלי",s2,'תנ"ך',"אלי")] for s2 in HSLOTS if ("ז אלי",s2,'תנ"ך',"אלי") in hx]
@@ -795,9 +781,6 @@ for t,cap in CAP.items():
 # מתמטיקה ז: הדר 8 שעות (4+4), שני+חמישי בלבד; בשלישי ש5 אלי נכנס לכיתתו (זמני)
 hadar=[hx[(c,s,"מתמטיקה","הדר")] for c in HCLASSES for s in HSLOTS if (c,s,"מתמטיקה","הדר") in hx]
 # הדר: בדיוק יומיים, בכל יום 2 שעות בכל כיתת ז (2+2)
-# הדר: רק שני וחמישי (צמצום מ-3 ימים)
-for _k in [k for k in hx if k[3]=="הדר" and k[1][0] not in (1,4)]:
-    m.Add(hx[_k]==0)
 for _c in [c for c in HCLASSES if GRADE[c]=="ז"]:
     _tot=[hx[(_c,s,"מתמטיקה","הדר")] for s in HSLOTS if (_c,s,"מתמטיקה","הדר") in hx]
     if _tot: m.Add(sum(_tot)==4)
@@ -1035,7 +1018,7 @@ _TOTCAP={t:q-_MAG.get(t,0) for t,q in _QUOTA.items()}   # מכסה פחות שע
 for _t,_capv in _TOTCAP.items():
     _ev=[x[k] for k in x  if k[2]==_t]
     _hv=[hx[k] for k in hx if k[3]==_t]
-    if _ev or _hv: m.Add(sum(_ev)+sum(_hv)<=_capv)
+    if _ev or _hv: m.Add(sum(_ev)+sum(_hv)<=_capv)   # המשרה הכוללת (יסודי + חטיבה, בלי שעות המגמה)
 
 # ---- TCONS: אילוצי מורים אישיים (data2.TCONS) - מקור אחד, יסודי + חטיבה יחד ----
 # ההגדרות עצמן בטבלה; כאן רק ההחלה הגנרית. להוסיף אילוץ למורה = שורה ב-data2.
@@ -1046,7 +1029,7 @@ for _k,_v in hx.items(): _TV[(_k[3],_k[1])].append(_v)
 _ntc=0
 def _tc_zero(vs):
     global _ntc
-    for _v in vs: m.Add(_v==0); _ntc+=1
+    for _v in vs: m.Add(_v==0); _ntc+=1   # שעה/כיתה חסומה למורה (אילוצי המורה)
 for _t,_cf in TCONS.items():
     _busyx=set(_cf.get("busy_extra",[]))|set(_HEV.get(_t,[]))|set(EVENTS2.get(_t,[]))|set(UNAVAIL2.get(_t,[]))
     _dayb=[]
@@ -1070,6 +1053,7 @@ for _t,_cf in TCONS.items():
         if "min_per_day" in _cf and _dv:
             _tot=m.NewIntVar(0,len(_dv),f"tct_{_t}_{_d}"); m.Add(_tot==sum(_dv))
             _u=m.NewBoolVar(f"tcu_{_t}_{_d}")
+            # יום עבודה: לפחות כמה שעות
             m.Add(_tot>=_cf["min_per_day"]).OnlyEnforceIf(_u); m.Add(_tot==0).OnlyEnforceIf(_u.Not())
         if _cf.get("no_gaps") or "max_gap" in _cf:
             _busy={}
@@ -1090,7 +1074,34 @@ for _t,_cf in TCONS.items():
                     _lhs=(0 if isinstance(_e1,int) else _e1)+(0 if isinstance(_e2,int) else _e2)
                     _rhs=1-(1 if isinstance(_e1,int) else 0)-(1 if isinstance(_e2,int) else 0)
                     m.Add(_lhs-sum(_between)<=_rhs)
-    if _dayb: m.Add(sum(_dayb)<=_cf["max_days"])
+    if _dayb: m.Add(sum(_dayb)<=_cf["max_days"])   # עד כמה ימי עבודה בשבוע
+    # שעות לפי כיתה (כולל שישי), כיתות מותרות, תקרה יומית ביסודי, רצף, יום חובה
+    if "splits" not in RELAX:
+        for _c,(_lo,_hi) in _cf.get("class_hours",{}).items():
+            _cv=[x[k] for k in x if k[2]==_t and k[0]==_c]+[hx[k] for k in hx if k[3]==_t and k[0]==_c and k[2]!="מגמות"]
+            _cx=sum(1 for (cc,ss),tt in fixed.items() if tt==_t and cc==_c)
+            if not _cv: continue
+            if _lo: m.Add(sum(_cv)>=_lo-_cx)   # לפחות כך וכך שעות של המורה בכיתה
+            if _hi is not None: m.Add(sum(_cv)<=_hi-_cx)   # לכל היותר כך וכך שעות של המורה בכיתה
+    if _cf.get("only_classes"):
+        _tc_zero([x[k] for k in x if k[2]==_t and k[0] not in _cf["only_classes"] and k[0] not in _cf.get("class_hours",{})])
+    for _d,_n in _cf.get("elem_day_max",{}).items():
+        _ev=[x[k] for k in x if k[2]==_t and k[1][0]==_d]
+        if _ev: m.Add(sum(_ev)<=_n)   # תקרת שעות ביסודי באותו יום
+    if _cf.get("max_run"):
+        _r=_cf["max_run"]
+        for _d in range(5):
+            for _h in range(1,HDAY[_d]-_r+1):
+                _w=[_TV.get((_t,(_d,_h+_i)),[]) for _i in range(_r+1)]
+                if all(_w): m.Add(sum(v for w in _w for v in w)<=_r)   # לא יותר מדי שעות הוראה ברצף
+    if "must_day" in _cf:
+        _mb=m.NewBoolVar(f"tcm_{_t}")
+        for _v in [v for _h in range(1,MAXH+1) for v in _TV.get((_t,(_cf["must_day"],_h)),[])]: m.Add(_v<=_mb)
+        for _d in range(6):
+            if _d==_cf["must_day"]: continue
+            for _h in range(1,MAXH+1):
+                for _v in _TV.get((_t,(_d,_h)),[]): m.Add(_v<=_mb)
+        m.Add(sum(v for _h in range(1,MAXH+1) for v in _TV.get((_t,(_cf["must_day"],_h)),[]))>=_mb)   # יום שחייב להיות מימי העבודה
 print(f"TCONS: {len(TCONS)} מורים, {_ntc} משבצות חסומות")
 
 # ---- PARALLEL_EQ: כיתות מקבילות - אותו סך שעות שבועי (לא חייבות לסיים יחד) ----
@@ -1134,7 +1145,7 @@ except Exception as _e:
 # (אילוץ קטן על ד' הזיז 132 תאים כשהפותר היה חופשי). הקובץ מתעדכן רק
 # באישור (approve.py). STAB=0 מבטל.
 STAB=int(os.environ.get("STAB","80"))
-_stab=[]
+_stab=[]; _lock=[]
 if STAB:
     try:
         _bE=json.load(io.open("baseline_J.json",encoding="utf-8"))
@@ -1163,6 +1174,8 @@ if STAB:
                 if _bC.get(f"{_tag}|{_sl[0]},{_sl[1]}"): _stab.append(1-_b)
         except FileNotFoundError:
             print('baseline_co.json חסר - שעות צופיה המקבילות בלי יציבות (יתווסף באישור הבא)')
+        _lock=[1-v for (_c,(_d,_h),_t),v in x.items() if _c in LOCKED_CLASSES and _bE.get(_c,{}).get(f"{_d},{_h}")==_t]
+        if _lock: print(f"כיתות נעולות: {len(set(LOCKED_CLASSES))} כיתות, {len(_lock)} תאים (data2.LOCKED_CLASSES)")
         print(f"יציבות: {len(_stab)} תאים מהמערכת המפורסמת, משקל {STAB}")
     except Exception as _e:
         print("ללא יציבות:",_e); _stab=[]
@@ -1279,7 +1292,11 @@ if _PUBL and os.path.exists("published/extra.py"):
 if os.environ.get("EXTRA"):
     exec(compile(io.open(os.environ["EXTRA"],encoding="utf-8").read(), os.environ["EXTRA"], "exec"))
     print(f"EXTRA: {os.environ['EXTRA']} הוחל")
-m.Minimize(OBJ_E + OBJ_H + 6000*sum(_sp_pen) - 1500*sum(_tln_tue) - 120*sum(_HOMEHALF) + STAB*sum(_stab) + sum(EXTRA_OBJ))
+_nexc=modelkit.apply_exceptions(m,_EXC)
+if _nexc: print(f"חריגים מאושרים: {_nexc} כללים, {len(_EXC['cells'])} תאים (published/exceptions.json)")
+if _AUDIT:                       # בדיקת מערכת קיימת מול כל הכללים - בלי לפתור (rulecheck.py)
+    import rulecheck; rulecheck.run_audit(globals()); raise SystemExit(0)
+m.Minimize(OBJ_E + OBJ_H + 6000*sum(_sp_pen) - 1500*sum(_tln_tue) - 120*sum(_HOMEHALF) + STAB*sum(_stab) + 100000*sum(_lock) + sum(EXTRA_OBJ))
 sol=cp_model.CpSolver()
 import os as _os, threading as _thr, time as _time
 sol.parameters.max_time_in_seconds=float(_os.environ.get("TL","150"))
@@ -1331,6 +1348,7 @@ print("status:", sol.StatusName(st))
 
 if st in (cp_model.OPTIMAL,cp_model.FEASIBLE):
     print("obj:",sol.ObjectiveValue(),"empty:",sum(sol.Value(v) for v in empty.values()))
+    if _lock: print("כיתות נעולות שזזו:",sum(sol.Value(v) for v in _lock),"תאים")
     print("farm ok:",sum(sol.Value(v) for v in farm),"/",len(farm))
     peh={d:[h for h in range(1,DAY_HOURS[d]+1) if sol.Value(pe[(d,h)])] for d in (0,3)}
     print("ספורט חטיבה: ראשון",peh[0],"| רביעי",peh[3]);print("יום חופש צופיה: חמישי (קבוע)")

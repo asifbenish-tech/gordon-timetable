@@ -266,21 +266,6 @@
     "ראשון"
    ]
   },
-  "FILL_DAYS": {
-   "טלי": [
-    "שני",
-    "שלישי",
-    "רביעי",
-    "חמישי"
-   ]
-  },
-  "TCONS": {
-   "מרים": {
-    "day_until": {
-     "1": 6
-    }
-   }
-  },
   "MAG_ROLES": {
    "2|1": [
     [
@@ -542,8 +527,7 @@
   "RELAX": [
    "pins"
   ],
-  "INES_SCI_PAIR": [],
-  "LEAH_DALIA_HOURS": 0
+  "INES_SCI_PAIR": []
  },
  "hdata": {
   "OVR": {
@@ -554,9 +538,6 @@
    "ז נעמי",
    "ז אלי"
   ],
-  "TEACHER_CLASS_HOURS": {
-   "אלי|ז אלי": 9
-  },
   "ELI_TUE_CLASS": [
    5,
    6

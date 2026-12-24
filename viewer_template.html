@@ -1449,18 +1449,10 @@ function gapsView(){
       '<button class="jump" data-c="'+x.c+'" data-lvl="'+x.lvl+'" data-d="'+x.d+'" data-h="'+x.h+'">'+
       'הצג במערכת ←</button></div>';
   });
-  let sols="";
-  DATA.sol.forEach(s2=>{
-    const hi=(s2.i==="גבוהה")?" hi":"";
-    sols+='<div class="sol"><h3>'+s2.t+'<span class="imp'+hi+'">'+s2.i+'</span></h3><p>'+s2.d+'</p></div>';
-  });
   const dl=Object.keys(byday).map(k=>k+': '+byday[k]).join(" · ");
   return '<section class="card"><h2>'+g.length+' שעות ללא מורה</h2>'+
     '<div class="sub">'+(dl||"אין חוסרים")+' — לחיצה על "הצג במערכת" קופצת למשבצת בכיתה.</div>'+
-    '<div class="gaplist">'+rows+'</div></section>'+
-    '<section class="card"><h2>מהלכים רוחביים</h2>'+
-    '<div class="sub">פתרונות שסוגרים כמה חוסרים בבת אחת.</div>'+
-    '<div class="sollist">'+sols+'</div></section>';
+    '<div class="gaplist">'+rows+'</div></section>';
 }
 function jumpTo(cls,lvl,dn,hr){
   view=(lvl==="jun")?"jun":"elem"; pick=cls; render();
