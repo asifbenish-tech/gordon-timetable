@@ -243,8 +243,8 @@ def main():
     # שורת סיכום בעברית בראש היקף ההשפעה (כלל 2) + רישום הריצה לשחזור
     import re as _re, hashlib as _hl
     _p1 = next((l for l in out.splitlines() if l.startswith("שלב 1")), "")
-    _holes = sum(1 for c in SJ for k, v in SJ[c].items() if not v and not k.startswith("5,"))
-    _proved = "מוכח שאי אפשר פחות" if "OPTIMAL" in _p1 else "לא הוכח שזה המינימום"
+    _holes = sum(1 for c in SJ for k, v in SJ[c].items() if (not v or v == "חסר מורה") and not k.startswith("5,"))
+    _proved = "נקבע בשינויים ידניים, לא ע\"י הפותר" if cfg.get("subst") else "מוכח שאי אפשר פחות" if "OPTIMAL" in _p1 else "לא הוכח שזה המינימום"
     _dj = sum(1 for _ in diff(SJ, BJ, CLASSES, SLOTS)); _dh = sum(1 for _ in diff(SH, BH, HCLASSES, HSL))
     _summary = f"סיכום: {_holes} שעות בלי מורה ביסודי ({_proved}) · מול המפורסם {_dj} תאים ביסודי, {_dh} בחטיבה · זמן ריצה {int(_time.time()-_t0)} שנ'"
     lines = [_summary, ""] + _real + [""] + lines
