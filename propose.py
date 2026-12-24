@@ -159,13 +159,15 @@ def main():
         sys.exit(1)
     for script, label in ((() if reuse else (("fill2.py", "ממלא חורים"),)) + (("checks.py", "בדיקות"),)):
         rc, o = sh([sys.executable, script], bdir, env, label)
-        if rc != 0: print(o[-1500:]); sys.exit(1)
+        if rc != 0 and not (script == "checks.py" and cfg.get("subst")): print(o[-1500:]); sys.exit(1)   # עם subst הבדיקה הקובעת היא אחרי ההחלפות
     if cfg.get("subst"):   # החלפה ישירה בלי לפתור מחדש (subst.py): אחרי הבדיקות, לפני האקסל והלוח
         json.dump(cfg["subst"], io.open(os.path.join(bdir, "_subst.json"), "w", encoding="utf-8"), ensure_ascii=False)
         env["SUBST"] = "_subst.json"
         rc, o = sh([sys.executable, "subst.py"], bdir, env, "החלפות")
         if rc != 0: print(o[-1500:]); sys.exit(1)
         shutil.copy2(os.path.join(bdir, "subst_report.txt"), os.path.join(odir, "subst_report.txt"))
+        rc, o = sh([sys.executable, "checks.py"], bdir, env, "בדיקות אחרי ההחלפות")
+        if rc != 0: print("!!! המערכת הסופית לא עוברת את הבדיקות:"); print(o[-1500:]); sys.exit(1)
     rc, o = sh([sys.executable, "outGAPS.py"], bdir, env, "אקסל")
     if rc != 0: print(o[-1500:]); sys.exit(1)
     env["PROP_BASE"] = base_viewer; env["PROP_TITLE"] = cfg.get("title", name); env["PROP_BANNER"] = cfg.get("banner", "הצעה - לא מפורסם")
