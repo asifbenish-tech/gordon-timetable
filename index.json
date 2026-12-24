@@ -42,15 +42,6 @@
    "built": "23.12.2026 11:40",
    "url": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/tt/zofia_tali.json",
    "board": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/boards/zofia_tali.json"
-  },
-  {
-   "id": "zofia_tali_b",
-   "name": "צופיה, טלי, ענבל + יערה ופאני בד מירי (21.12)",
-   "status": "draft",
-   "at": "2026-12-23T09:52:25",
-   "built": "23.12.2026 11:52",
-   "url": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/tt/zofia_tali_b.json",
-   "board": "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/boards/zofia_tali_b.json"
   }
  ],
  "subjects_api": "https://script.google.com/macros/s/AKfycbwJyZr8roh7yF0P32iXu2MgMoz95K62urGr_BAVOeAsWhMjqP-J3JQP87XKZanTpxNI/exec"
