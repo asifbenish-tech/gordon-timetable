@@ -626,6 +626,8 @@ if USERS_API and not _os0.environ.get("PROP_BASE") and not _os0.environ.get("PRO
         if _HW: data["hub_who"] = _HW
         from site_config import DRAFTS_INDEX as _DI   # בורר טיוטות להנהלה - רק בלוח המפורסם
         if _DI: data["drafts_index"] = _DI
+        from site_config import DRAFT_REVIEW as _DR   # מי בודק/ת טיוטה דרך קישור (?draft=)
+        if _DR: data["draft_review"] = _DR
     except ImportError: pass
 
 # ---- לוח של הצעה (propose.py): PROP_BASE=<viewer.html מפורסם> [PROP_MID=<הצעת ביניים>] ----
@@ -773,7 +775,7 @@ _v = _now().strftime("%Y%m%d%H%M")
 io.open("index.html", "w", encoding="utf-8").write(
  '<!doctype html>\n<html lang="he" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
  '<title>\u05dc\u05d5\u05d7 \u05d2\u05d5\u05e8\u05d3\u05d5\u05df</title>\n'
- '<script>location.replace("viewer.html?v=" + Date.now());</script>\n'
+ '<script>location.replace("viewer.html?v=" + Date.now() + location.search.replace("?", "&"));</script>\n'
  '<noscript><meta http-equiv="refresh" content="0; url=viewer.html?v=' + _v + '"></noscript>\n'
  '</head>\n<body>\n<p style="font-family:sans-serif;text-align:center;margin-top:3rem">\n'
  '\u05de\u05e2\u05d1\u05d9\u05e8 \u05dc\u05dc\u05d5\u05d7 \u05d4\u05de\u05e2\u05e8\u05db\u05d5\u05ea\u2026 '
