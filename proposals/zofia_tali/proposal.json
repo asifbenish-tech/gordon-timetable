@@ -964,6 +964,62 @@
     "hour": 2,
     "from": "מרים",
     "teacher": "שרית"
+   },
+   {
+    "class": "ו אורנה",
+    "day": 3,
+    "hour": 3,
+    "from": "יערה",
+    "teacher": "שחר"
+   },
+   {
+    "class": "ד אינס",
+    "day": 3,
+    "hour": 3,
+    "from": "מירי",
+    "teacher": "יערה"
+   },
+   {
+    "class": "ו שרית",
+    "day": 4,
+    "hour": 4,
+    "from": "ניר",
+    "teacher": "אורנה"
+   },
+   {
+    "class": "ו אורנה",
+    "day": 4,
+    "hour": 4,
+    "from": "אורנה",
+    "teacher": "ניר"
+   },
+   {
+    "class": "ג דליה",
+    "day": 4,
+    "hour": 1,
+    "from": "חסר מורה",
+    "teacher": "טלי"
+   },
+   {
+    "class": "א אנה",
+    "day": 4,
+    "hour": 5,
+    "from": "טלי",
+    "teacher": "ענבל"
+   },
+   {
+    "class": "ג לייה",
+    "day": 3,
+    "hour": 6,
+    "from": "דליה",
+    "teacher": "טלי"
+   },
+   {
+    "class": "ג דניאל",
+    "day": 3,
+    "hour": 6,
+    "from": "טלי",
+    "teacher": "דליה"
    }
   ]
  },
