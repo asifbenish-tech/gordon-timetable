@@ -259,7 +259,7 @@ function tabBtns(){ const av=allowedViews();
   document.querySelectorAll("#tabs button[data-v]").forEach(b=>{
   b.style.display=av.includes(b.dataset.v)?"":"none";
   if(b.dataset.v==="teach"){
-    b.textContent = (!USER||USER.r==="admin"||USER.tv||(USER.r==="custom"&&USER.t==="all")) ? "מערכות מורים"
+    b.textContent = (!USER||reviewing()||USER.r==="admin"||USER.tv||(USER.r==="custom"&&USER.t==="all")) ? "מערכות מורים"
       : (USER.r==="coordinator" ? "מערכות מורי הבית" : USER.r==="custom"&&USER.t==="classes" ? "מערכות המורים בכיתות"
       : "📋 המערכת האישית שלי");
   }
@@ -565,6 +565,7 @@ function teachersOfClasses(list){
   return Object.keys(DATA.teachers).filter(t=>!list||DATA.teachers[t].some(ev=>{const c=String(ev[3]||"").split(" · ")[0];return list.some(x=>c.includes(x));}));
 }
 function allowedViews(){
+  if(reviewing()) return ["elem","jun","teach","commit"];
   if(!USER||USER.r==="admin") return ["elem","jun","teach","gaps","holes","staff","commit","rules","cons"].concat(isOwner()?["users"]:[]);
   if(USER.r==="classes") return USER.tv?["elem","jun","teach"]:["elem","jun"];   // tv = גם מערכות מורים
   if(USER.r==="custom"){   // הרשאה מותאמת מעמוד המשתמשים: כיתות נבחרות, מורים, סדירויות
@@ -575,13 +576,19 @@ function allowedViews(){
   return homeClassOf(USER.n)?[homeClassOf(USER.n)[0],"teach"]:["teach"];
 }
 function allowedClasses(kind){
+  if(reviewing()) return null;
   if(!USER||USER.r==="admin"||USER.r==="classes") return null;   // null = כל הכיתות
   if(USER.r==="coordinator"){const hh=DATA.houses[USER.h];return hh.kind===kind?hh.classes:[];}
   if(USER.r==="custom") return USER.cls==="*"?null:customCls(kind);
   const hc=homeClassOf(USER.n);
   return (hc&&hc[0]===kind)?[hc[1]]:[];
 }
+// בדיקת טיוטה דרך קישור (?draft=<מזהה>): מי שברשימה (site_config.DRAFT_REVIEW) רואה את כל הטיוטה. במערכת המפורסמת - ההרשאה הרגילה
+const REVIEW_ID=(new URLSearchParams(location.search)).get("draft")||"";
+const isReviewer=()=>!!(REVIEW_ID&&USER&&USER.r!=="admin"&&((DATA.draft_review||{})[REVIEW_ID]||[]).includes(USER.n));
+const reviewing=()=>DRAFT_ON&&isReviewer();
 function allowedTeachers(){
+  if(reviewing()) return Object.keys(DATA.teachers);
   if(!USER||USER.r==="admin") return Object.keys(DATA.teachers);
   if(USER.r==="classes") return USER.tv?Object.keys(DATA.teachers):[];
   if(USER.r==="custom"){
@@ -1754,11 +1761,13 @@ const DRAFT_KEYS=["built","commit","cons","elem","gaps","house_teachers","jun","
 let DRAFT_PUB=null, DRAFT_ON=false;
 async function setupDraftPicker(){
   const vp=document.getElementById("verpick");
-  if(DATA.prop||!DATA.drafts_index||!vp||!USER||USER.r!=="admin"||vp.dataset.ready) return;
+  if(DATA.prop||!DATA.drafts_index||!vp||!USER||(USER.r!=="admin"&&!isReviewer())||vp.dataset.ready) return;
   vp.dataset.ready="1";
-  let idx=null; try{ idx=await (await fetch(DATA.drafts_index+"?t="+Date.now(),{cache:"no-store"})).json(); }catch(e){ return; }
-  const ds=((idx&&idx.versions)||[]).filter(v=>v.board);
-  if(!ds.length) return;
+  const pb0=document.getElementById("propbanner");
+  if(isReviewer()&&pb0){ pb0.textContent="טוען את הטיוטה לבדיקה…"; pb0.hidden=false; }
+  let idx=null; try{ idx=await (await fetch(DATA.drafts_index+"?t="+Date.now(),{cache:"no-store"})).json(); }catch(e){}
+  const ds=((idx&&idx.versions)||[]).filter(v=>v.board&&(USER&&USER.r==="admin"||v.id===REVIEW_ID));
+  if(!ds.length){ if(isReviewer()&&pb0) pb0.textContent="הטיוטה לא נטענה. לרענן את הדף, ואם זה חוזר - לפנות לאסיף. מה שמוצג כאן הוא המערכת המפורסמת."; vp.dataset.ready=""; return; }
   vp.innerHTML='<option value="">'+esc((DATA.tt_name||"המערכת")+" (המפורסמת)")+'</option>'+ds.map(v=>'<option value="'+esc(v.board)+'">טיוטה: '+esc(v.name)+'</option>').join("");
   vp.hidden=false;
   vp.onchange=async()=>{
@@ -1775,8 +1784,12 @@ async function setupDraftPicker(){
     DRAFT_ON=!!vp.value; EDIT_LOADED=vp.value;
     if(pb){ pb.textContent=DRAFT_ON?"טיוטה - לא מפורסם · "+nm:""; pb.hidden=!DRAFT_ON; }
     if(dl) dl.style.display=DRAFT_ON?"flex":"none";
+    document.querySelectorAll("#pdfmenu a").forEach(a=>a.style.display=DRAFT_ON?"none":"");   // קובצי ה-PDF הם של המפורסמת
+    if(isReviewer()){ view="elem"; pick=null; }   // הבדיקה מתחילה מכל כיתות היסודי
     render();
   };
+  const rv=ds.find(v=>v.id===REVIEW_ID);
+  if(rv){ vp.value=rv.board; await vp.onchange(); }
 }
 (async function(){
   if(!Object.keys(ACCESS).length&&!USERS_API){render();return;}
