@@ -628,6 +628,8 @@ if USERS_API and not _os0.environ.get("PROP_BASE") and not _os0.environ.get("PRO
         if _DI: data["drafts_index"] = _DI
         from site_config import DRAFT_REVIEW as _DR   # מי בודק/ת טיוטה דרך קישור (?draft=)
         if _DR: data["draft_review"] = _DR
+        from site_config import DRAFT_PICKERS as _DP   # מי רואה את בורר הגרסאות - לפי גיבוב
+        data["draft_pickers"] = sorted(h for h, v in _ACCESS.items() if v.get("n") in _DP)
     except ImportError: pass
 
 # ---- לוח של הצעה (propose.py): PROP_BASE=<viewer.html מפורסם> [PROP_MID=<הצעת ביניים>] ----

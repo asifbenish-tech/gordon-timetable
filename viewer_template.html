@@ -585,7 +585,8 @@ function allowedClasses(kind){
 }
 // בדיקת טיוטה דרך קישור (?draft=<מזהה>): מי שברשימה (site_config.DRAFT_REVIEW) רואה את כל הטיוטה. במערכת המפורסמת - ההרשאה הרגילה
 const REVIEW_ID=(new URLSearchParams(location.search)).get("draft")||"";
-const isReviewer=()=>!!(REVIEW_ID&&USER&&USER.r!=="admin"&&((DATA.draft_review||{})[REVIEW_ID]||[]).includes(USER.n));
+const isReviewer=()=>!!(REVIEW_ID&&USER&&!canPickDraft()&&((DATA.draft_review||{})[REVIEW_ID]||[]).includes(USER.n));
+const canPickDraft=()=>!!(USER_H&&(DATA.draft_pickers||[]).includes(USER_H));   // בורר הגרסאות: רק site_config.DRAFT_PICKERS
 const reviewing=()=>DRAFT_ON&&isReviewer();
 function allowedTeachers(){
   if(reviewing()) return Object.keys(DATA.teachers);
@@ -1761,12 +1762,12 @@ const DRAFT_KEYS=["built","commit","cons","elem","gaps","house_teachers","jun","
 let DRAFT_PUB=null, DRAFT_ON=false;
 async function setupDraftPicker(){
   const vp=document.getElementById("verpick");
-  if(DATA.prop||!DATA.drafts_index||!vp||!USER||(USER.r!=="admin"&&!isReviewer())||vp.dataset.ready) return;
+  if(DATA.prop||!DATA.drafts_index||!vp||!USER||(!canPickDraft()&&!isReviewer())||vp.dataset.ready) return;
   vp.dataset.ready="1";
   const pb0=document.getElementById("propbanner");
   if(isReviewer()&&pb0){ pb0.textContent="טוען את הטיוטה לבדיקה…"; pb0.hidden=false; }
   let idx=null; try{ idx=await (await fetch(DATA.drafts_index+"?t="+Date.now(),{cache:"no-store"})).json(); }catch(e){}
-  const ds=((idx&&idx.versions)||[]).filter(v=>v.board&&(USER&&USER.r==="admin"||v.id===REVIEW_ID));
+  const ds=((idx&&idx.versions)||[]).filter(v=>v.board&&(canPickDraft()||v.id===REVIEW_ID));
   if(!ds.length){ if(isReviewer()&&pb0) pb0.textContent="הטיוטה לא נטענה. לרענן את הדף, ואם זה חוזר - לפנות לאסיף. מה שמוצג כאן הוא המערכת המפורסמת."; vp.dataset.ready=""; return; }
   vp.innerHTML='<option value="">'+esc((DATA.tt_name||"המערכת")+" (המפורסמת)")+'</option>'+ds.map(v=>'<option value="'+esc(v.board)+'">טיוטה: '+esc(v.name)+'</option>').join("");
   vp.hidden=false;
