@@ -13,4 +13,7 @@ HUB_WHO = "https://script.google.com/macros/s/AKfycbybc8g3EQJ0Ki6YLg7WWwhsUGi_Kl
 DRAFTS_INDEX = "https://raw.githubusercontent.com/asifbenish-tech/gordon-timetable/drafts/index.json"
 # קישור לבדיקת טיוטה (30.12.2026): .../gordon-timetable/?draft=<מזהה> - מי שברשימה רואה את כל הטיוטה, רק לצפייה.
 # כל השאר (גם אם קיבלו את הקישור) רואים את הלוח הרגיל שלהם. לסגור את הבדיקה = למחוק את השורה ולפרסם.
-DRAFT_REVIEW = {"zofia_tali": ["שרית", "אלי", "לייה"]}
+DRAFT_REVIEW = {}   # נסגר 01.01.2027: zofia_tali פורסמה. דוגמה: {"<מזהה>": ["שרית", "אלי", "לייה"]}
+# מי רואה את בורר הגרסאות בלוח (החלטת המנהל 01.01.2027): רק אלה, לפי שם ב-access_map.json. כל השאר, גם מי שרשום/ה כהנהלה,
+# רואים רק את המערכת המפורסמת. ללוח נכנסים הגיבובים (לא השם), כך שזה לא תלוי בשם שניהול הצוות מחזיר.
+DRAFT_PICKERS = ["אסיף", "דאפי"]
